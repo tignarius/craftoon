@@ -1,6 +1,6 @@
 CRAFTOON SUPPORT WEBSITE
 
-Contact email: craftoon.support@gmail.com
+Contact email: squareplayer.support@gmail.com
 Website source: docs/support/index.html, styles.css, and images/
 Selected design: pastel support page; footer © 2025–2026 SquarePlayer.
 The original design has been replaced by the selected latest design.
