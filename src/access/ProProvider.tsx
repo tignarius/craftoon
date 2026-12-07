@@ -56,7 +56,7 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
     return () => { mounted.current = false; sequence.current += 1; unsubscribe(); subscription.remove(); };
   }, [refresh]);
 
-  const transact = async (action: 'purchase' | 'restore' | 'redeem') => {
+  const transact = async (action: 'purchase' | 'restore') => {
     if (busyRef.current) { return; }
     busyRef.current = true;
     const request = ++sequence.current;
@@ -103,15 +103,15 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
     <InfoPanel panel={panel} status={status} busy={busy} checking={checking} message={message}
       onClose={() => { if (!busyRef.current) { setPanel(null); } }} onRetry={refresh}
       onPurchase={() => transact('purchase')} onRestore={() => transact('restore')}
-      onRedeem={() => transact('redeem')} onManual={showManual} onPrivacy={openPrivacy} />
+      onManual={showManual} onPrivacy={openPrivacy} />
   </ProContext.Provider>;
 }
 
-function InfoPanel({ panel, status, busy, checking, message, onClose, onRetry, onPurchase, onRestore, onRedeem, onManual, onPrivacy }: {
+function InfoPanel({ panel, status, busy, checking, message, onClose, onRetry, onPurchase, onRestore, onManual, onPrivacy }: {
   panel: { mode: AppMode; anchor?: InfoAnchor; feature?: ProFeature; pages?: number } | null;
   status: ProStatus; busy: boolean; checking: boolean; message: string;
   onClose: () => void; onRetry: () => void; onPurchase: () => void; onRestore: () => void;
-  onRedeem: () => void; onManual: () => void; onPrivacy: () => void;
+  onManual: () => void; onPrivacy: () => void;
 }) {
   const { width, height } = useWindowDimensions();
   if (!panel) { return null; }
@@ -171,11 +171,6 @@ function InfoPanel({ panel, status, busy, checking, message, onClose, onRetry, o
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Restore purchases" disabled={disabled}
               onPress={onRestore} style={styles.restore}><Text style={styles.smallLink}>Restore purchases</Text></TouchableOpacity>
           </View>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Enter activation code"
-            accessibilityHint="Open Apple's secure code entry screen"
-            accessibilityState={{ disabled, busy }} disabled={disabled} onPress={onRedeem} style={styles.menuRow}>
-            <Text style={styles.link}>Enter activation code</Text>
-          </TouchableOpacity>
           <TouchableOpacity accessibilityRole="link" accessibilityLabel="Open privacy policy"
             accessibilityHint="Opens the privacy policy in your browser"
             disabled={busy} onPress={onPrivacy} style={styles.menuRow}>

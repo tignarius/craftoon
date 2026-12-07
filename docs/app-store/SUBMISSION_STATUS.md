@@ -49,3 +49,11 @@ On 2026-11-27 the owner authorized commit/push, Build 2, final validation, Archi
 The iOS draft now contains **iOS App 1.0 — 1.0 (2)** and **Craftoon Pro** together, with **Items Ready to Submit (2)** and **Submit for Review** enabled. The product screenshot and notes are saved. Manual release remains selected. **Final submission and public release have not been performed.** The only remaining action in this flow is owner approval for the final submission.
 
 Historical preparation checkpoints and detailed older device/native checks remain available in Git history. Device artwork backups remain local under ignored `release/device-backups/`; they must not be committed or uploaded.
+
+## Build 3 (2026-12-07)
+
+- Build 2 was rejected under Guideline 5.6. A clarification request was sent on 2026-12-01; no reply yet.
+- Build 3 removes the Release diagnostic utilities and the in-app activation code entry.
+- 363 Jest tests and TypeScript checks passed; a Release archive (1.0 (3)) was created.
+- The owner confirmed drawing and saving work on an iPad (A16) with a development-signed build 3.
+- Not yet uploaded or resubmitted. The IAP review screenshot in App Store Connect still shows the build 2 menu.

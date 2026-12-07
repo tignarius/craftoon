@@ -1,5 +1,7 @@
 # Craftoon Pro
 
+> **2026-12-06 (Build 3):** 앱의 "Enter activation code" 메뉴와 코드 입력 기능을 삭제했습니다. 아래의 앱 내 코드 입력 설명은 Build 2까지에만 해당합니다.
+
 Reviewed 2026-11-20 against application checkpoint `7312da23`. App Store Connect enrollment and real sales remain pending.
 
 The app is Free by default. Pro is a **one-time, non-consumable** Apple In-App Purchase.

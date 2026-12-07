@@ -1787,12 +1787,6 @@ enum CraftoonInkStore {
 
   // Called on main. Captures PKDrawing values without serializing any strokes.
   static func capture(_ source: [[String: Any]]) -> CraftoonInkCapture {
-    let diagnosticStart = CraftoonPanelPerformance.paletteEnabled ? CraftoonPanelPerformance.now() : 0
-    defer {
-      if diagnosticStart > 0, CraftoonPanelPerformance.now() - diagnosticStart > 16 {
-        CraftoonPanelPerformance.write(["stage": "ink_capture_slow", "durationMs": CraftoonPanelPerformance.now() - diagnosticStart])
-      }
-    }
     RNPencilKitView.prepareForCapture()
     var pages = source
     var drawings: [(String, PKDrawing)] = []

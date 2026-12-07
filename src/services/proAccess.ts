@@ -10,7 +10,7 @@ export interface ProStatus {
   purchaseIssue?: string;
 }
 export interface PurchaseResult extends ProStatus {
-  outcome: 'purchased' | 'cancelled' | 'pending' | 'restored' | 'redeemed';
+  outcome: 'purchased' | 'cancelled' | 'pending' | 'restored';
 }
 
 const native = NativeModules.CraftoonPro;
@@ -23,8 +23,6 @@ export const proAccess = {
     : Promise.reject(new Error('Purchases are currently unavailable. Please try again later.')),
   restore: (): Promise<PurchaseResult> => native ? native.restore()
     : Promise.reject(new Error('Purchases are currently unavailable. Please try again later.')),
-  redeem: (): Promise<PurchaseResult> => native?.redeem ? native.redeem()
-    : Promise.reject(new Error('Code redemption is available in the iPad app.')),
   showManual: (): Promise<void> => native?.showManual ? native.showManual()
     : Promise.reject(new Error('The quick guide is available in the iPad app.')),
   subscribe: (listener: (status: ProStatus) => void) => {

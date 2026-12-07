@@ -173,7 +173,7 @@ def landscape():
     lines(592,98,['Left: app menu / Library / Edit.','Right: PDF email / print.'],7.3,12)
     badge(763,84)
     lines(592,65,['Top-left app menu:','Quick guide, unlock / restore Pro,',
-                 'activation code & app information.'],7.3,12)
+                 'app information.'],7.3,12)
     rule(28,20,814)
     text(28,8,'The drawing palette and available PencilKit tools may vary with iPadOS. Icons: Lucide / ISC.',6.3,GRAY)
     text(692,8,'Craftoon / Squareplayer',6.3,GRAY)

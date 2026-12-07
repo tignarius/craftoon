@@ -13,7 +13,7 @@ Craftoon is an English-language iPad app for drawing comics and storyboards. The
 - Focused panel zoom with crisp borders and separate, unscaled controls. Import one tracing reference per panel from Photos/Files; move, rotate, scale, hide and adjust opacity independently.
 - Library cover selection exposes Canvas, Read and Delete actions without moving the gallery. Empty-space deselection, deletion Undo and long-press drag reordering are available. Custom order survives reopening; newly saved comics appear first.
 - Read pages by swiping. Pro can attach a PDF in the system Mail composer or print. Cancel/dismiss and failed export restore button availability.
-- One bundled English Quick Guide is used in both orientations. The mode menu also provides edition/version, unlock, restore, activation code entry and creator credit.
+- One bundled English Quick Guide is used in both orientations. The mode menu also provides edition/version, unlock, restore and creator credit.
 
 ## Free and Pro
 

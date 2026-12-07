@@ -22,79 +22,6 @@ final class CraftoonContinuousCanvasView: PKCanvasView {
   }
 }
 
-enum CraftoonStrokeDiagnostics {
-  static let enabled = ProcessInfo.processInfo.arguments.contains("--craftoon-measure-stroke-continuity")
-  private static let session = UUID().uuidString
-  private static let queue = DispatchQueue(label: "com.craftoon.stroke-diagnostics", qos: .utility)
-  static func saveImages(_ images: [String: UIImage]) {
-    guard enabled else { return }
-    queue.async {
-      do {
-        let root = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        for (name, image) in images {
-          try image.pngData()?.write(to: root.appendingPathComponent(name), options: .atomic)
-        }
-      } catch { NSLog("Stroke diagnostic image failed: %@", error.localizedDescription) }
-    }
-  }
-  static func write(_ values: [String: Any]) {
-    guard enabled else { return }
-    var record = values
-    record["session"] = session
-    record["timeMs"] = Date().timeIntervalSince1970 * 1000
-    let snapshot = record
-    queue.async {
-      do {
-        let root = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        let url = root.appendingPathComponent("CraftoonStrokeContinuity.jsonl")
-        var data = try JSONSerialization.data(withJSONObject: snapshot, options: [.sortedKeys])
-        data.append(10)
-        if !FileManager.default.fileExists(atPath: url.path) { try data.write(to: url, options: .atomic); return }
-        let handle = try FileHandle(forWritingTo: url)
-        defer { try? handle.close() }
-        if try handle.seekToEnd() > 500_000 { try handle.truncate(atOffset: 0); try handle.seek(toOffset: 0) }
-        try handle.write(contentsOf: data)
-      } catch { NSLog("Stroke diagnostic write failed: %@", error.localizedDescription) }
-    }
-  }
-}
-
-// Explicitly opt in at launch; no profiler connection or per-stroke logging.
-enum CraftoonPanelPerformance {
-  static let paletteEnabled = ProcessInfo.processInfo.arguments.contains("--craftoon-measure-palette")
-  static let enabled = paletteEnabled || ProcessInfo.processInfo.arguments.contains("--craftoon-measure-panels")
-  private static let queue = DispatchQueue(label: "com.craftoon.panel-timing", qos: .utility)
-  private static let session = UUID().uuidString
-  static func now() -> Double { Date().timeIntervalSince1970 * 1000 }
-  static func write(_ values: [String: Any]) {
-    guard enabled else { return }
-    var record = values
-    record["session"] = session
-    record["recordedAtMs"] = now()
-    let event = record
-    queue.async {
-      do {
-        let root = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        let url = root.appendingPathComponent("CraftoonPanelPerformance.jsonl")
-        var bytes = try JSONSerialization.data(withJSONObject: event, options: [.sortedKeys])
-        bytes.append(10)
-        if !FileManager.default.fileExists(atPath: url.path) { try bytes.write(to: url, options: .atomic); return }
-        let handle = try FileHandle(forWritingTo: url)
-        defer { try? handle.close() }
-        if try handle.seekToEnd() > 5_000_000 { try handle.truncate(atOffset: 0); try handle.seek(toOffset: 0) }
-        try handle.write(contentsOf: bytes)
-      } catch { NSLog("Panel timing log failed: %@", error.localizedDescription) }
-    }
-  }
-}
-
-private enum CraftoonResponderSnapshot {
-  static weak var responder: UIResponder?
-}
-private extension UIResponder {
-  @objc func craftoonRecordFirstResponder(_ sender: Any?) { CraftoonResponderSnapshot.responder = self }
-}
-
 // Panel edges have horizontal tops/bottoms. Map a point's relative position
 // between its two sloping sides into the new panel, keeping editable strokes.
 enum CraftoonInkShapeWarp {
@@ -263,111 +190,7 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
     }), let canvas = owner.liveCanvas else { return nil }
     return canvas.hitTest(canvas.convert(point, from: window), with: event)
   }
-  private static weak var diagnosticTouch: UITouch?
-  private static weak var diagnosticView: RNPencilKitView?
-  private static var diagnosticSequence = 0
-  private static var diagnosticSignatures: [String: Data] = [:]
-  private static var diagnosticLeftPanel = false
-  private static var diagnosticReenteredPanel = false
 
-  static func recordStrokeEvent(_ event: UIEvent, stage: String) {
-    guard CraftoonStrokeDiagnostics.enabled, event.type == .touches else { return }
-    for touch in event.allTouches ?? [] where touch.type == .pencil {
-      if stage == "before_dispatch", touch.phase == .began || touch.phase == .ended || touch.phase == .cancelled {
-        let target = touch.view
-        CraftoonStrokeDiagnostics.write(["stage": "pencil_contact", "phase": touch.phase.rawValue,
-          "target": target.map { String(describing: type(of: $0)) } ?? "none",
-          "inWindow": String(describing: touch.location(in: target?.window))])
-      }
-      if stage == "after_dispatch", touch.phase == .ended || touch.phase == .cancelled {
-        let owner = diagnosticView ?? views.allObjects.first { $0.isDrawingActive && $0.window != nil }
-        let sequence = diagnosticSequence
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak owner] in
-          owner?.captureStrokeDisplay(sequence: sequence)
-        }
-      }
-    }
-    if diagnosticTouch == nil {
-      for touch in event.allTouches ?? [] where touch.phase == .began {
-        guard let touched = touch.view, let owner = views.allObjects.first(where: { view in
-          guard view.isDrawingActive, let canvas = view.liveCanvas else { return false }
-          return touched === canvas || touched.isDescendant(of: canvas)
-        }) else { continue }
-        diagnosticTouch = touch
-        diagnosticView = owner
-        diagnosticSequence += 1
-        diagnosticSignatures.removeAll()
-        diagnosticLeftPanel = false
-        diagnosticReenteredPanel = false
-        break
-      }
-    }
-    guard let touch = diagnosticTouch, let owner = diagnosticView, let canvas = owner.liveCanvas else { return }
-    let point = touch.location(in: owner)
-    let inside = CraftoonPanelShape.path(CraftoonPanelShape.points(owner.polygonPoints), in: owner.bounds).contains(point)
-    if !inside { diagnosticLeftPanel = true }
-    if inside && diagnosticLeftPanel { diagnosticReenteredPanel = true }
-    let values: [String: Any] = ["stage": stage, "sequence": diagnosticSequence,
-      "phase": touch.phase.rawValue, "inputType": touch.type.rawValue,
-      "insideBounds": owner.bounds.contains(point),
-      "insidePolygon": CraftoonPanelShape.path(CraftoonPanelShape.points(owner.polygonPoints), in: owner.bounds).contains(point),
-      "toolActive": owner.isUsingTool, "pkGesture": canvas.drawingGestureRecognizer.state.rawValue,
-      "canvasEnabled": canvas.isUserInteractionEnabled, "drawingActive": owner.isDrawingActive,
-      "zoom": canvas.zoomScale,
-      "offsetX": canvas.contentOffset.x, "offsetY": canvas.contentOffset.y,
-      "tool": String(describing: type(of: canvas.tool)),
-      "viewportWidth": canvas.bounds.width, "viewportHeight": canvas.bounds.height]
-    if let signature = try? JSONSerialization.data(withJSONObject: values, options: [.sortedKeys]), diagnosticSignatures[stage] != signature {
-      diagnosticSignatures[stage] = signature
-      var snapshot = values
-      snapshot["strokeCount"] = canvas.drawing.strokes.count
-      CraftoonStrokeDiagnostics.write(snapshot)
-    }
-    if stage == "after_dispatch", touch.phase == .ended || touch.phase == .cancelled {
-      diagnosticTouch = nil
-      diagnosticView = nil
-    }
-  }
-
-  // Capture only after a leave/re-enter stroke in the explicitly enabled
-  // diagnostic session. No snapshots or raster exports in normal drawing.
-  private func captureStrokeDisplay(sequence: Int, reason: String = "stroke") {
-    guard CraftoonStrokeDiagnostics.enabled, !isUsingTool,
-      let window, let canvas = liveCanvas else { return }
-    let slot = sequence % 3
-    let screenName = "CraftoonStrokeScreen-\(reason)-\(slot).png"
-    let inkName = "CraftoonStrokeExpected-\(reason)-\(slot).png"
-    let format = UIGraphicsImageRendererFormat()
-    format.scale = 1
-    var rendered = false
-    let screen = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-      rendered = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-    }
-    let drawing = canvas.drawing
-    let rect = bounds
-    let ink = UIGraphicsImageRenderer(bounds: rect, format: format).image { context in
-      UIColor.white.setFill()
-      context.fill(rect)
-      drawing.image(from: rect, scale: 1).draw(in: rect)
-    }
-    var ancestors: [[String: Any]] = []
-    var ancestor: UIView? = self
-    while let view = ancestor {
-      ancestors.append(["class": String(describing: type(of: view)),
-        "frameInWindow": String(describing: view.convert(view.bounds, to: window)),
-        "clips": view.clipsToBounds, "hidden": view.isHidden, "alpha": view.alpha,
-        "mask": view.layer.mask != nil])
-      ancestor = view.superview
-    }
-    CraftoonStrokeDiagnostics.write(["stage": "display_capture", "sequence": sequence, "reason": reason,
-      "renderScale": renderScale,
-      "screenFile": screenName, "expectedFile": inkName, "screenRendered": rendered,
-      "panelBounds": String(describing: bounds), "panelInWindow": String(describing: convert(bounds, to: window)),
-      "canvasInWindow": String(describing: canvas.convert(canvas.bounds, to: window)),
-      "canvasBounds": String(describing: canvas.bounds), "canvasContentSize": String(describing: canvas.contentSize),
-      "previewHidden": previewView.isHidden, "ancestors": ancestors, "strokeCount": drawing.strokes.count])
-    CraftoonStrokeDiagnostics.saveImages([screenName: screen, inkName: ink])
-  }
   private static let memoryObserver = NotificationCenter.default.addObserver(
     forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
   ) { _ in
@@ -426,59 +249,7 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
   }()
   private weak var paletteCanvas: PKCanvasView?
   private var registeredToolPicker: PKToolPicker?
-  private static var lastPaletteState: Data?
-  private static let paletteDiagnosticsStarted: Void = {
-    guard CraftoonPanelPerformance.paletteEnabled else { return }
-    CraftoonPanelPerformance.write(["stage": "palette_diagnostics_started"])
-    schedulePaletteProbe()
-  }()
 
-  private static func schedulePaletteProbe() {
-    // Only one probe can be outstanding. A busy main thread cannot build a
-    // backlog of diagnostics, and no profiler or input recognizer is attached.
-    DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.25) {
-      let start = CraftoonPanelPerformance.now()
-      DispatchQueue.main.async {
-        reportPaletteState("palette_state", lag: CraftoonPanelPerformance.now() - start)
-        schedulePaletteProbe()
-      }
-    }
-  }
-
-  private static func reportPaletteState(_ stage: String, lag: Double = 0) {
-    guard CraftoonPanelPerformance.paletteEnabled else { return }
-    CraftoonResponderSnapshot.responder = nil
-    UIApplication.shared.sendAction(#selector(UIResponder.craftoonRecordFirstResponder(_:)), to: nil, from: nil, for: nil)
-    let active = views.allObjects.filter { $0.isDrawingActive && $0.window != nil }
-    var values: [String: Any] = [
-      "appState": UIApplication.shared.applicationState.rawValue,
-      "firstResponderClass": CraftoonResponderSnapshot.responder.map { String(describing: type(of: $0)) } ?? "none",
-      "paletteVisible": active.first?.registeredToolPicker?.isVisible ?? false,
-      "activeCanvases": active.map { view -> [String: Any] in
-        ["panel": view.panelId, "registered": view.paletteCanvas != nil,
-         "canvasFirstResponder": view.liveCanvas?.isFirstResponder ?? false,
-         "canvasInteractive": view.liveCanvas?.isUserInteractionEnabled ?? false]
-      }.sorted { ($0["panel"] as? String ?? "") < ($1["panel"] as? String ?? "") },
-    ]
-    let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
-    values["presentations"] = windows.compactMap { window -> [String: Any]? in
-      guard !window.isHidden, var controller = window.rootViewController else { return nil }
-      while let next = controller.presentedViewController { controller = next }
-      return ["class": String(describing: type(of: controller)), "keyWindow": window.isKeyWindow,
-              "presenting": controller.isBeingPresented, "dismissing": controller.isBeingDismissed,
-              "transition": controller.transitionCoordinator != nil]
-    }
-    let signature = try? JSONSerialization.data(withJSONObject: values, options: [.sortedKeys])
-    guard stage != "palette_state" || signature != lastPaletteState || lag > 100 else { return }
-    lastPaletteState = signature
-    values["stage"] = stage
-    values["mainQueueDelayMs"] = lag
-    CraftoonPanelPerformance.write(values)
-  }
-
-  func toolPickerVisibilityDidChange(_ toolPicker: PKToolPicker) { Self.reportPaletteState("palette_visibility") }
-  func toolPickerFramesObscuredDidChange(_ toolPicker: PKToolPicker) { Self.reportPaletteState("palette_frame") }
-  func toolPickerSelectedToolDidChange(_ toolPicker: PKToolPicker) { Self.reportPaletteState("palette_tool") }
 
   private func attachToolPicker(to canvas: PKCanvasView) {
     // A color/width popover may temporarily own first responder. That does
@@ -506,11 +277,9 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
     paletteCanvas = canvas
     registeredToolPicker = picker
     picker?.addObserver(canvas)
-    if CraftoonPanelPerformance.paletteEnabled { picker?.addObserver(self) }
     if drawingTool == "pen", let selected = picker?.selectedTool { canvas.tool = selected }
     picker?.setVisible(true, forFirstResponder: canvas)
     canvas.becomeFirstResponder()
-    Self.reportPaletteState("palette_attach")
   }
 
   private func detachToolPicker(from canvas: PKCanvasView) {
@@ -519,34 +288,14 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
     paletteCanvas = nil
     registeredToolPicker = nil
     picker?.removeObserver(canvas)
-    if CraftoonPanelPerformance.paletteEnabled { picker?.removeObserver(self) }
     // Unregister even while a popover owns focus. setVisible(false) removes
     // this responder's subscription; it does not unregister another panel.
     picker?.setVisible(false, forFirstResponder: canvas)
     if canvas.isFirstResponder { canvas.resignFirstResponder() }
-    Self.reportPaletteState("palette_detach")
   }
 
   @objc var selectionTimestamp: Double = 0 { didSet {
-    if CraftoonPanelPerformance.enabled, selectionTimestamp != oldValue, isDrawingActive { reportPanelTiming("selection_received") }
   } }
-  private var activationStartedMs: Double = 0
-  private var nativeReadyMs: Double = 0
-  private var firstRenderMs: Double = 0
-  private var activationMeasurements: [String: Any] = [:]
-  private func reportPanelTiming(_ stage: String) {
-    guard CraftoonPanelPerformance.enabled, activationStartedMs > 0 else { return }
-    var values = activationMeasurements
-    values["stage"] = stage
-    values["panel"] = panelId
-    values["activationAtMs"] = activationStartedMs
-    values["selectionAtMs"] = selectionTimestamp
-    values["nativeReadyAtMs"] = nativeReadyMs
-    values["firstRenderAtMs"] = firstRenderMs
-    values["width"] = bounds.width
-    values["height"] = bounds.height
-    CraftoonPanelPerformance.write(values)
-  }
 
   private var liveCanvas: PKCanvasView?
   // The React panel still positions/scales its controls and reference image.
@@ -557,12 +306,6 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
       guard renderScale != oldValue else { return }
       setNeedsLayout()
       if !isDrawingActive { schedulePreview() }
-      if CraftoonStrokeDiagnostics.enabled {
-        let sequence = Self.diagnosticSequence
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-          self?.captureStrokeDisplay(sequence: sequence, reason: "zoom")
-        }
-      }
     }
   }
   private var inkRenderScale: CGFloat {
@@ -649,9 +392,7 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
 
   var canvasView: PKCanvasView {
     if let canvas = liveCanvas { return canvas }
-    let createStart = CraftoonPanelPerformance.enabled ? CraftoonPanelPerformance.now() : 0
     let canvas = makeCanvas()
-    if CraftoonPanelPerformance.enabled { activationMeasurements["createCanvasMs"] = CraftoonPanelPerformance.now() - createStart }
     liveCanvas = canvas
     layoutInkCanvas(canvas)
     addSubview(canvas)
@@ -661,19 +402,11 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
     previewView.isHidden = false
     bringSubviewToFront(previewView)
     installPointerInput()
-    let decodeStart = CraftoonPanelPerformance.enabled ? CraftoonPanelPerformance.now() : 0
     let cached = RNPencilKitView.drawingCache[panelId]
     let drawing = cached ?? CraftoonInkStore.drawing(CraftoonInkStore.latestReferences[panelId] ?? drawingData) ?? PKDrawing()
-    if CraftoonPanelPerformance.enabled {
-      activationMeasurements["drawingCached"] = cached != nil
-      activationMeasurements["decodeDrawingMs"] = CraftoonPanelPerformance.now() - decodeStart
-      activationMeasurements["strokeCount"] = drawing.strokes.count
-    }
-    let assignStart = CraftoonPanelPerformance.enabled ? CraftoonPanelPerformance.now() : 0
     isApplyingDrawing = true
     canvas.drawing = drawing
     isApplyingDrawing = false
-    if CraftoonPanelPerformance.enabled { activationMeasurements["assignDrawingMs"] = CraftoonPanelPerformance.now() - assignStart }
     RNPencilKitView.drawingCache[panelId] = drawing
     if inkSize == .zero { inkSize = bounds.size }
     return canvas
@@ -791,7 +524,6 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
     updateInkPolygonMask()
     Self.views.add(self)
     _ = Self.memoryObserver
-    _ = Self.paletteDiagnosticsStarted
     previewView.isUserInteractionEnabled = false
     previewView.contentMode = .scaleToFill
     addSubview(previewView)
@@ -940,10 +672,6 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
 
   func canvasViewDidFinishRendering(_ canvasView: PKCanvasView) {
     guard canvasView === liveCanvas else { return }
-    if CraftoonPanelPerformance.enabled, isDrawingActive, firstRenderMs == 0 {
-      firstRenderMs = CraftoonPanelPerformance.now()
-      reportPanelTiming("first_render")
-    }
     let renderedPreviews = committedPreviews
     // Defer the handoff to the next main turn so the newly rendered tiles and
     // overlay removal reach the compositor together. Ignore retired renderers.
@@ -995,10 +723,6 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
   }
 
   private func applyDrawing(_ drawing: PKDrawing, reference: String? = nil, geometryChange: Bool = false) {
-    if CraftoonStrokeDiagnostics.enabled {
-      CraftoonStrokeDiagnostics.write(["stage": "apply_drawing", "toolActive": isUsingTool,
-        "geometryChange": geometryChange, "strokeCount": drawing.strokes.count])
-    }
     if geometryChange {
       let source = CraftoonInkStore.latestReferences[panelId] ?? drawingData
       if pendingGeometrySource == nil { pendingGeometrySource = source }
@@ -1033,9 +757,6 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
 
   func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
     guard canvasView === liveCanvas else { return }
-    if CraftoonStrokeDiagnostics.enabled {
-      CraftoonStrokeDiagnostics.write(["stage": "tool_begin", "pkGesture": canvasView.drawingGestureRecognizer.state.rawValue])
-    }
     isUsingTool = true
     drawingRevision += 1
     syncTimer?.invalidate()
@@ -1043,10 +764,6 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
 
   func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
     guard canvasView === liveCanvas else { return }
-    if CraftoonStrokeDiagnostics.enabled {
-      CraftoonStrokeDiagnostics.write(["stage": "tool_end", "pkGesture": canvasView.drawingGestureRecognizer.state.rawValue,
-        "strokeCount": canvasView.drawing.strokes.count])
-    }
     isUsingTool = false
     setNeedsLayout()
     CraftoonDraftRecovery.shared.flush()
@@ -1056,10 +773,6 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
   func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
     guard canvasView === liveCanvas else { return }
     guard !isApplyingDrawing else { return }
-    if CraftoonStrokeDiagnostics.enabled {
-      CraftoonStrokeDiagnostics.write(["stage": "drawing_changed", "toolActive": isUsingTool,
-        "strokeCount": canvasView.drawing.strokes.count])
-    }
     pendingGeometrySource = nil
     drawingRevision += 1
     if !panelId.isEmpty {
@@ -1418,13 +1131,6 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
   }
 
   override func layoutSubviews() {
-    let diagnosticStart = CraftoonPanelPerformance.paletteEnabled ? CraftoonPanelPerformance.now() : 0
-    defer {
-      if diagnosticStart > 0, CraftoonPanelPerformance.now() - diagnosticStart > 16 {
-        CraftoonPanelPerformance.write(["stage": "ink_layout_slow", "panel": panelId,
-          "durationMs": CraftoonPanelPerformance.now() - diagnosticStart, "active": isDrawingActive])
-      }
-    }
     super.layoutSubviews()
     updateInkPolygonMask()
     inkPolygonMask.contentsScale = (window?.screen.scale ?? UIScreen.main.scale) * inkRenderScale
@@ -1528,12 +1234,6 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
       schedulePreview()
       return
     }
-    if CraftoonPanelPerformance.enabled {
-      activationStartedMs = CraftoonPanelPerformance.now()
-      nativeReadyMs = 0
-      firstRenderMs = 0
-      activationMeasurements = ["reusedCanvas": liveCanvas != nil]
-    }
     previewRevision += 1
     previewTimer?.invalidate()
     scaleInkIfNeeded()
@@ -1544,10 +1244,6 @@ class RNPencilKitView: UIView, PKCanvasViewDelegate, PKToolPickerObserver {
     attachToolPicker(to: canvas)
     canvas.drawingPolicy = .anyInput
     updateTool()
-    if CraftoonPanelPerformance.enabled {
-      nativeReadyMs = CraftoonPanelPerformance.now()
-      reportPanelTiming("native_ready")
-    }
   }
 }
 

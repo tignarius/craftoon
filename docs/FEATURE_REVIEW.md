@@ -20,7 +20,7 @@ Reviewed 2026-11-20 against application checkpoint `7312da23` and the latest acc
 | Page menu | Previous, delete, add and next, beside the page counter; deletion confirmation | Guide shows the actual triangles, minus and plus, linked to one counter |
 | Empty documents | No template save prompt on an empty active page; manually drawn unsaved layouts still prompt | Do not imply that empty templates count as artwork |
 | Free / Pro | Free: 4 pages per comic, 1 saved comic and resaving that comic; Pro: unlimited pages/comics, PDF email and print | Keep outlined Free/Pro badges and correct limits |
-| App menu | Current mode, offline guide, edition/version, unlock/restore, activation and creator credit | Use the consistent top-left mode entry point |
+| App menu | Current mode, offline guide, edition/version, unlock/restore and creator credit | Use the consistent top-left mode entry point |
 
 No reachable standalone text, sticker or speech-bubble creation tool, cloud sync, separate Edit panel mode, external layer per stroke, unlimited stroke-count guarantee or standalone image export is advertised. Legacy types/functions are not evidence of a current creation tool.
 

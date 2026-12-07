@@ -10,8 +10,13 @@ To test the app:
 3. The green Auto arrange button next to Templates tidies panels with template spacing. In Layout mode, Image + Lock keeps artwork fixed while boundaries change. Tap a panel to draw with PencilKit. Use the panel mode button for Layout mode to move or resize it. The shape handle reshapes a panel, the border control changes its border style, and the magnifier opens a focused panel view.
 4. In Draw mode, use the image button to import a tracing reference from Photos or Files. Reference visibility, transform, and opacity controls are available after import.
 5. Use Save to name the comic. Library opens saved comics; selecting a cover shows Canvas, Read, and Delete actions. Hold and drag a cover to reorder comics; the order survives reopening Library.
-6. Tap the mode icon at the top left to open the app menu, which includes the offline Quick Guide, Unlock Pro, Restore purchases, and Enter activation code.
+6. Tap the mode icon at the top left to open the app menu, which includes the offline Quick Guide, Unlock Pro, and Restore purchases.
 
 The canvas and reader keep the chosen page orientation. The start screen and Library rotate with the device.
 
 Email requires a configured Mail account, and printing requires an available AirPrint printer.
+
+Changes in build 3:
+- Removed development diagnostic utilities, including a launch-argument-only PencilKit test screen, that were inadvertently included in the Release binary of build 2.
+- Removed the "Enter activation code" menu item, which opened Apple's system offer code redemption sheet.
+- Craftoon Pro is available only through the listed In-App Purchase (purchase and restore).

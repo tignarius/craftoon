@@ -1,5 +1,7 @@
 # Craftoon Pro 배포 코드
 
+> **2026-12-06 (Build 3):** 앱의 "Enter activation code" 메뉴와 코드 입력 기능을 삭제했습니다. 아래의 앱 내 코드 입력 설명은 Build 2까지에만 해당합니다.
+
 2026-11-20 검토. 앱 기준 `7312da23`. Apple 공식 코드 정책을 같은 날 다시 확인했습니다. 실제 App Store Connect 설정·코드 발급은 아직 수행하지 않았습니다.
 
 앱의 왼쪽 위 모드 아이콘 메뉴에서 **Enter activation code**를 선택하면 Apple의 코드 입력 창이 열립니다. 유효한 코드로 Pro를 교환하면 기존 StoreKit 검증과 네이티브 기능 제한에 반영됩니다. 취소하거나 코드가 잘못된 경우에는 Pro를 임의로 활성화하지 않습니다. 같은 메뉴의 Restore purchases로 Apple 계정의 Pro 구매를 복원할 수 있습니다.
