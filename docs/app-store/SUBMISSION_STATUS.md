@@ -1,6 +1,6 @@
 # Craftoon App Store preparation
 
-Updated 2026-11-27 (America/Vancouver).
+Updated 2026-12-10 (America/Vancouver). Latest status: see "Build 3 resubmission" at the end.
 
 ## Current release identity
 
@@ -57,3 +57,11 @@ Historical preparation checkpoints and detailed older device/native checks remai
 - 363 Jest tests and TypeScript checks passed; a Release archive (1.0 (3)) was created.
 - The owner confirmed drawing and saving work on an iPad (A16) with a development-signed build 3.
 - Not yet uploaded or resubmitted. The IAP review screenshot in App Store Connect still shows the build 2 menu.
+
+## Build 3 resubmission (2026-12-10)
+
+- No reply to the 2026-12-01 clarification request had been received.
+- Build 3 was uploaded, selected on version 1.0, and resubmitted by the owner together with Craftoon Pro. The owner confirmed completion; the screen captured just before resubmitting showed both items (app 1.0 (3) and Craftoon Pro) as Ready for Review.
+- Review notes describe the build 3 changes. The IAP review screenshot could not be edited and still shows the build 2 menu; a sentence explaining this was added to the notes.
+- Support email changed to squareplayer.support@gmail.com and the support and privacy pages were republished.
+- Awaiting the review result. If approved, release is manual (as last recorded). Offer codes are to be created after approval.
