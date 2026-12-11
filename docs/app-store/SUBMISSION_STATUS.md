@@ -1,6 +1,6 @@
 # Craftoon App Store preparation
 
-Updated 2026-12-10 (America/Vancouver). Latest status: see "Build 3 resubmission" at the end.
+Updated 2026-12-10 (America/Vancouver). Latest status: see "Approval and release" at the end.
 
 ## Current release identity
 
@@ -65,3 +65,9 @@ Historical preparation checkpoints and detailed older device/native checks remai
 - Review notes describe the build 3 changes. The IAP review screenshot could not be edited and still shows the build 2 menu; a sentence explaining this was added to the notes.
 - Support email changed to squareplayer.support@gmail.com and the support and privacy pages were republished.
 - Awaiting the review result. If approved, release is manual (as last recorded). Offer codes are to be created after approval.
+
+## Approval and release
+
+- App 1.0 (3) and Craftoon Pro were both approved (owner's App Store Connect screenshot: Review Completed, both Approved).
+- The owner then pressed **Release This Version**. Public App Store availability has not yet been verified.
+- Next: confirm the store listing and CAD 4.99 price, then create and test one Pro offer code.
