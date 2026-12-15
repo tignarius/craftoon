@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 import ImageIO
 import CryptoKit
 import Photos
+import StoreKit
 
 @objc(RNPencilKitManager)
 class RNPencilKitManager: RCTViewManager {
@@ -988,6 +989,37 @@ class CraftoonLibrary: NSObject, MFMailComposeViewControllerDelegate {
         }
       } catch { reject("LOAD_FAILED", "Could not load this comic.", error) }
     }
+  }
+
+  // Counts a user-initiated, successful save and, at most once per app version,
+  // asks iOS to show the rating prompt. iOS may still decide not to show it.
+  @objc func noteManualSave(_ resolve: @escaping RCTPromiseResolveBlock,
+                            rejecter reject: @escaping RCTPromiseRejectBlock) {
+    let defaults = UserDefaults.standard
+    let saves = defaults.integer(forKey: CraftoonReviewPolicy.savesKey) + 1
+    defaults.set(saves, forKey: CraftoonReviewPolicy.savesKey)
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    guard CraftoonReviewPolicy.shouldRequest(
+      saves: saves, lastPromptedVersion: defaults.string(forKey: CraftoonReviewPolicy.versionKey),
+      currentVersion: version) else { resolve(false); return }
+    DispatchQueue.main.async {
+      guard let scene = UIApplication.shared.connectedScenes
+        .compactMap({ $0 as? UIWindowScene })
+        .first(where: { $0.activationState == .foregroundActive }) else { resolve(false); return }
+      defaults.set(version, forKey: CraftoonReviewPolicy.versionKey)
+      SKStoreReviewController.requestReview(in: scene)
+      resolve(true)
+    }
+  }
+}
+
+enum CraftoonReviewPolicy {
+  static let savesKey = "craftoon.review.manualSaves"
+  static let versionKey = "craftoon.review.lastPromptedVersion"
+  static let minimumSaves = 3
+
+  static func shouldRequest(saves: Int, lastPromptedVersion: String?, currentVersion: String) -> Bool {
+    saves >= minimumSaves && !currentVersion.isEmpty && lastPromptedVersion != currentVersion
   }
 }
 

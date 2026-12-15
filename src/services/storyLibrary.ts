@@ -42,6 +42,7 @@ interface StoryLibraryModule {
   loadStory(id: string): Promise<SavedStory>;
   deleteStory(id: string): Promise<{ token: string }>;
   restoreStory(token: string): Promise<StorySummary>;
+  noteManualSave?(): Promise<boolean>;
 }
 
 export const storyLibrary = NativeModules.CraftoonLibrary as StoryLibraryModule;

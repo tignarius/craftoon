@@ -16,6 +16,7 @@ import { canAddPage, canSaveStory, FREE_PAGE_LIMIT } from './src/access/accessPo
 import { ComicReader } from './src/components/ComicReader';
 import LibraryScreen from './src/LibraryScreen';
 import { storyLibrary, SavedStory } from './src/services/storyLibrary';
+import { noteManualSave } from './src/services/reviewPrompt';
 import { CanvasOrientationPicker, CanvasPickerAnchor } from './src/components/CanvasOrientationPicker';
 import { CANVAS_VIEW_INSET, canvasSizeFor, CanvasOrientation, pageCanvasSize, pageOrientation } from './src/utils/canvasFormat';
 import { lockCanvasOrientation } from './src/services/canvasOrientation';
@@ -321,6 +322,7 @@ function CraftoonApp(): React.JSX.Element {
       if (saveFeedbackTimer.current) { clearTimeout(saveFeedbackTimer.current); }
       setSaveConfirmed(false);
       return persistStory().then(() => {
+        noteManualSave();
         setSaveConfirmed(true);
         saveFeedbackTimer.current = setTimeout(() => setSaveConfirmed(false), 1000);
       }).catch(() => {
@@ -354,6 +356,7 @@ function CraftoonApp(): React.JSX.Element {
     try {
       if (!await ensureSaveAllowed()) { return; }
       await persistStory(saveName.trim() || 'Untitled comic');
+      noteManualSave();
       setSaveDialogVisible(false);
       savingRef.current = false;
       const applyLayout = layoutAfterSaveRef.current;
