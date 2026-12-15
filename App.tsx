@@ -18,6 +18,7 @@ import LibraryScreen from './src/LibraryScreen';
 import { storyLibrary, SavedStory } from './src/services/storyLibrary';
 import { noteManualSave } from './src/services/reviewPrompt';
 import { ShareImageDialog } from './src/components/ShareImageDialog';
+import { TemplateGridDialog } from './src/components/TemplateGridDialog';
 import { CanvasOrientationPicker, CanvasPickerAnchor } from './src/components/CanvasOrientationPicker';
 import { CANVAS_VIEW_INSET, canvasSizeFor, CanvasOrientation, pageCanvasSize, pageOrientation } from './src/utils/canvasFormat';
 import { lockCanvasOrientation } from './src/services/canvasOrientation';
@@ -577,6 +578,8 @@ function CraftoonApp(): React.JSX.Element {
     setPanelModes({ [newPanel.id]: 'layout' });
   };
 
+  const [templateDialogVisible, setTemplateDialogVisible] = useState(false);
+
   const handleCreateLayout = async (columns: number, rows: number) => {
     if (savingRef.current) { return; }
     const addingPage = currentPage.panels.length > 0 || currentPage.bubbles.length > 0;
@@ -1032,6 +1035,8 @@ function CraftoonApp(): React.JSX.Element {
     return wrap(
       <View style={styles.editorRoot} onTouchStart={() => setPageMenuDismissSignal(value => value + 1)}>
         {Platform.OS !== 'ios' && <StatusBar hidden />}
+        <TemplateGridDialog visible={templateDialogVisible} onCancel={() => setTemplateDialogVisible(false)}
+          onSelect={(columns, rows) => { setTemplateDialogVisible(false); void handleCreateLayout(columns, rows); }} />
         <ShareImageDialog visible={shareDialogVisible} showMark={shareMark} onChangeShowMark={setShareMark}
           onShare={confirmShareImage} onCancel={() => setShareDialogVisible(false)} />
         <SaveComicDialog visible={saveDialogVisible} name={saveName} saving={submittingName}
@@ -1072,6 +1077,7 @@ function CraftoonApp(): React.JSX.Element {
             <ComicReader key={pageOrientation(displayedPages[displayedPageIndex])} pages={displayedPages} pageIndex={displayedPageIndex}
               onPageChange={readingPreview ? setPreviewPageIndex : setCurrentPageIndex} />
           ) : <Workspace
+            onChooseTemplate={() => setTemplateDialogVisible(true)}
             onCanvasInsetChange={setCanvasHeaderInset}
             onImportTracingImage={handleImportTracingImage}
             importingTracingImage={importingTracingImage}

@@ -3,11 +3,13 @@ import {
   View,
   StyleSheet,
   PanResponder,
+  TouchableOpacity,
   LayoutChangeEvent,
   useWindowDimensions,
 } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import { CANVAS_VIEW_INSET, expandCanvasToViewport, fitCanvas } from '../utils/canvasFormat';
+import { Grid2x2 } from 'lucide-react-native';
 import { AppText as Text } from './AppText';
 import { Panel } from './Panel';
 import { SpeechBubble } from './SpeechBubble';
@@ -25,6 +27,7 @@ function snapCoordinate(value: number, targets: number[]) {
 const WORKSPACE_PADDING = 12; // 원고지 안쪽 최소 여백 (좌우/상하 균등한 중간값)
 
 interface WorkspaceProps {
+  onChooseTemplate?: () => void;
   onCanvasInsetChange?: (inset: number) => void;
   onImportTracingImage?: (panelId: string) => void;
   importingTracingImage?: boolean;
@@ -52,6 +55,7 @@ interface WorkspaceProps {
 }
 
 export const Workspace: React.FC<WorkspaceProps> = ({
+  onChooseTemplate,
   onCanvasInsetChange,
   onImportTracingImage,
   importingTracingImage = false,
@@ -261,8 +265,17 @@ export const Workspace: React.FC<WorkspaceProps> = ({
 
         {/* 안내 가이드 (영문) */}
         {panels.length === 0 && !creatingRect && (
-          <View style={styles.emptyGuide} pointerEvents="none">
-            <Text style={styles.emptyGuideTitle}>Draw your layout first!</Text>
+          <View style={styles.emptyGuide} pointerEvents="box-none">
+            <View pointerEvents="none"><Text style={styles.emptyGuideTitle}>Draw your layout first!</Text></View>
+            {onChooseTemplate && <>
+              <View pointerEvents="none"><Text style={styles.emptyGuideOr}>or</Text></View>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Choose a template"
+                accessibilityHint="Opens a grid to pick a page layout" onPress={onChooseTemplate}
+                activeOpacity={0.7} style={styles.templateButton}>
+                <Grid2x2 size={20} color="#0F766E" />
+                <Text style={styles.templateButtonText}>Choose a template</Text>
+              </TouchableOpacity>
+            </>}
           </View>
         )}
 
@@ -426,6 +439,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  emptyGuideOr: { marginTop: 10, fontSize: 16, color: '#9B8BB3', opacity: 0.6 },
+  templateButton: {
+    marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48,
+    paddingHorizontal: 18, borderRadius: 14, backgroundColor: '#CCFBF1', borderWidth: 2, borderColor: '#0D9488',
+    // A hard shadow toward the lower right gives the button a raised look.
+    shadowColor: '#0D9488', shadowOffset: { width: 4, height: 4 }, shadowOpacity: 0.3, shadowRadius: 2,
+  },
+  templateButtonText: { fontSize: 17, fontWeight: '700', color: '#0F766E' },
   emptyGuideTitle: {
     fontSize: 28,
     lineHeight: 38,

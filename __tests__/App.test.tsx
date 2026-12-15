@@ -12,6 +12,7 @@ import { CanvasOrientationPicker } from '../src/components/CanvasOrientationPick
 import { lockCanvasOrientation } from '../src/services/canvasOrientation';
 import { SaveComicDialog } from '../src/components/SaveComicDialog';
 import { ShareImageDialog } from '../src/components/ShareImageDialog';
+import { TemplateGridDialog } from '../src/components/TemplateGridDialog';
 import { Header } from '../src/components/Header';
 import { Workspace } from '../src/components/Workspace';
 import { ComicReader } from '../src/components/ComicReader';
@@ -1557,5 +1558,33 @@ describe('share image', () => {
     await startFreeCanvas();
     await act(async () => renderer.root.findByType(Header).props.onShare());
     expect(storyLibrary.shareImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('template button on the empty canvas', () => {
+  const startBlank = async () => {
+    await act(async () => renderer.root.findByType(LibraryScreen).props.onHome());
+    await chooseFormat();
+  };
+
+  test('choosing a size fills the empty page and Undo returns to the empty page', async () => {
+    await startBlank();
+    expect(renderer.root.findByType(Workspace).props.panels).toHaveLength(0);
+    expect(renderer.root.findByType(TemplateGridDialog).props.visible).toBe(false);
+    await act(async () => renderer.root.findByType(Workspace).props.onChooseTemplate());
+    expect(renderer.root.findByType(TemplateGridDialog).props.visible).toBe(true);
+    await act(async () => renderer.root.findByType(TemplateGridDialog).props.onSelect(2, 3));
+    expect(renderer.root.findByType(TemplateGridDialog).props.visible).toBe(false);
+    expect(renderer.root.findByType(Workspace).props.panels).toHaveLength(6);
+    await act(async () => renderer.root.findByType(Header).props.onUndo());
+    expect(renderer.root.findByType(Workspace).props.panels).toHaveLength(0);
+  });
+
+  test('cancelling leaves the page empty', async () => {
+    await startBlank();
+    await act(async () => renderer.root.findByType(Workspace).props.onChooseTemplate());
+    await act(async () => renderer.root.findByType(TemplateGridDialog).props.onCancel());
+    expect(renderer.root.findByType(TemplateGridDialog).props.visible).toBe(false);
+    expect(renderer.root.findByType(Workspace).props.panels).toHaveLength(0);
   });
 });
