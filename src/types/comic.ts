@@ -17,6 +17,7 @@ export interface ComicPanel {
   adjustmentSide?: 'left' | 'right';
   borderStyle?: PanelBorderStyle;
   layoutSource?: 'manual' | 'template';
+  paper?: 'lined'; // Ruled background for handwritten notes.
   tracingImage?: TracingImage;
   id: string;
   x: number;

@@ -1588,3 +1588,28 @@ describe('template button on the empty canvas', () => {
     expect(renderer.root.findByType(Workspace).props.panels).toHaveLength(0);
   });
 });
+
+describe('storyboard template', () => {
+  const startBlank = async () => {
+    await act(async () => renderer.root.findByType(LibraryScreen).props.onHome());
+    await chooseFormat();
+  };
+
+  test('the toolbar creates frames with lined notes and Undo removes them', async () => {
+    await startBlank();
+    await act(async () => renderer.root.findByType(Header).props.onCreateStoryboard());
+    const panels = renderer.root.findByType(Workspace).props.panels;
+    expect(panels).toHaveLength(8);
+    expect(panels.filter((panel: any) => panel.paper === 'lined')).toHaveLength(4);
+    await act(async () => renderer.root.findByType(Header).props.onUndo());
+    expect(renderer.root.findByType(Workspace).props.panels).toHaveLength(0);
+  });
+
+  test('the centered card offers Storyboard too', async () => {
+    await startBlank();
+    await act(async () => renderer.root.findByType(Workspace).props.onChooseTemplate());
+    await act(async () => renderer.root.findByType(TemplateGridDialog).props.onSelectStoryboard());
+    expect(renderer.root.findByType(TemplateGridDialog).props.visible).toBe(false);
+    expect(renderer.root.findByType(Workspace).props.panels).toHaveLength(8);
+  });
+});

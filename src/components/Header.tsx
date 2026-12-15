@@ -49,6 +49,7 @@ interface HeaderProps {
   onAddPage: () => void;
   onDeletePage?: () => void;
   onCreateLayout: (columns: number, rows: number) => void;
+  onCreateStoryboard?: () => void;
   onAutoArrange?: () => void;
   canAutoArrange?: boolean;
 }
@@ -66,7 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
   saveConfirmed = false,
   onPrint,
   onEmail, onShare, emailing = false,
-  onCreateLayout, onAutoArrange, canAutoArrange = false,
+  onCreateLayout, onCreateStoryboard, onAutoArrange, canAutoArrange = false,
   onPrevPage, onNextPage, onAddPage, onDeletePage,
 }) => {
   const newButton = useRef<View>(null);
@@ -100,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({
           </View>}
         </TouchableOpacity>
         {!reading && <View style={screenChrome.action}>
-          <TemplatePicker onSelect={onCreateLayout} />
+          <TemplatePicker onSelect={onCreateLayout} onSelectStoryboard={onCreateStoryboard} />
         </View>}
         {!reading && onAutoArrange && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Auto arrange panels"
           accessibilityHint="Fit panels across the page with template spacing, keeping the occupied height"

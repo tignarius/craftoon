@@ -437,6 +437,22 @@ class CraftoonLibrary: NSObject, MFMailComposeViewControllerDelegate {
           UIColor.white.setFill()
           outline.fill()
           let content = rect.insetBy(dx: border, dy: border)
+          if panel["paper"] as? String == "lined", content.width > 0, content.height > 0 {
+            // Ruled note paper: the same 56-point spacing and colour as the on-screen panel.
+            context.saveGState()
+            CraftoonPanelShape.path(points, in: content).addClip()
+            let rules = UIBezierPath()
+            var y = rect.minY + 56
+            while y < rect.maxY - 1 {
+              rules.move(to: CGPoint(x: rect.minX, y: y))
+              rules.addLine(to: CGPoint(x: rect.maxX, y: y))
+              y += 56
+            }
+            UIColor(red: 182 / 255, green: 194 / 255, blue: 209 / 255, alpha: 1).setStroke()
+            rules.lineWidth = 1
+            rules.stroke()
+            context.restoreGState()
+          }
           if content.width > 0, content.height > 0,
              let drawing = (useLiveInk ? RNPencilKitView.drawingCache[panel["id"] as? String ?? ""] : nil)
                ?? CraftoonInkStore.drawing(panel["drawingData"] as? String ?? "") {

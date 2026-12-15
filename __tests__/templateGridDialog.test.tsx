@@ -55,3 +55,15 @@ describe('TemplateGridDialog', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 });
+
+describe('TemplateGridDialog storyboard button', () => {
+  it('is shown only when a handler is given and calls it', () => {
+    const onSelectStoryboard = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => { renderer = ReactTestRenderer.create(<TemplateGridDialog visible onSelect={jest.fn()} onCancel={jest.fn()} />); });
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Storyboard layout' })).toHaveLength(0);
+    act(() => { renderer.update(<TemplateGridDialog visible onSelect={jest.fn()} onCancel={jest.fn()} onSelectStoryboard={onSelectStoryboard} />); });
+    act(() => renderer.root.findByProps({ accessibilityLabel: 'Storyboard layout' }).props.onPress());
+    expect(onSelectStoryboard).toHaveBeenCalledTimes(1);
+  });
+});

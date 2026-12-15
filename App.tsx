@@ -19,6 +19,7 @@ import { storyLibrary, SavedStory } from './src/services/storyLibrary';
 import { noteManualSave } from './src/services/reviewPrompt';
 import { ShareImageDialog } from './src/components/ShareImageDialog';
 import { TemplateGridDialog } from './src/components/TemplateGridDialog';
+import { createStoryboardLayout } from './src/utils/panelGrid';
 import { CanvasOrientationPicker, CanvasPickerAnchor } from './src/components/CanvasOrientationPicker';
 import { CANVAS_VIEW_INSET, canvasSizeFor, CanvasOrientation, pageCanvasSize, pageOrientation } from './src/utils/canvasFormat';
 import { lockCanvasOrientation } from './src/services/canvasOrientation';
@@ -580,13 +581,17 @@ function CraftoonApp(): React.JSX.Element {
 
   const [templateDialogVisible, setTemplateDialogVisible] = useState(false);
 
-  const handleCreateLayout = async (columns: number, rows: number) => {
+  const handleCreateLayout = (columns: number, rows: number) =>
+    applyTemplate((bounds, prefix) => createPanelGrid(columns, rows, bounds, prefix));
+  const handleCreateStoryboard = () => applyTemplate(createStoryboardLayout);
+
+  const applyTemplate = async (build: (bounds: { width: number; height: number }, prefix: string) => ComicPanel[]) => {
     if (savingRef.current) { return; }
     const addingPage = currentPage.panels.length > 0 || currentPage.bubbles.length > 0;
     if (addingPage && !canAddPage(isPro, pages.length)) { requirePro('pages', 'canvas'); return; }
     const bounds = pageCanvasSize(addingPage ? pages[0] : currentPage);
     const prefix = `panel-grid-${Date.now()}`;
-    const panels = createPanelGrid(columns, rows, bounds, prefix);
+    const panels = build(bounds, prefix);
     if (!panels.length) { return; }
     savingRef.current = true;
     let awaitingChoice = false;
@@ -1036,7 +1041,8 @@ function CraftoonApp(): React.JSX.Element {
       <View style={styles.editorRoot} onTouchStart={() => setPageMenuDismissSignal(value => value + 1)}>
         {Platform.OS !== 'ios' && <StatusBar hidden />}
         <TemplateGridDialog visible={templateDialogVisible} onCancel={() => setTemplateDialogVisible(false)}
-          onSelect={(columns, rows) => { setTemplateDialogVisible(false); void handleCreateLayout(columns, rows); }} />
+          onSelect={(columns, rows) => { setTemplateDialogVisible(false); void handleCreateLayout(columns, rows); }}
+          onSelectStoryboard={() => { setTemplateDialogVisible(false); void handleCreateStoryboard(); }} />
         <ShareImageDialog visible={shareDialogVisible} showMark={shareMark} onChangeShowMark={setShareMark}
           onShare={confirmShareImage} onCancel={() => setShareDialogVisible(false)} />
         <SaveComicDialog visible={saveDialogVisible} name={saveName} saving={submittingName}
@@ -1067,6 +1073,7 @@ function CraftoonApp(): React.JSX.Element {
             onAddPage={handleAddPage}
             onDeletePage={handleDeletePage}
             onCreateLayout={handleCreateLayout}
+            onCreateStoryboard={handleCreateStoryboard}
             onAutoArrange={handleAutoArrange}
             canAutoArrange={currentPage.panels.length > 0}
           />

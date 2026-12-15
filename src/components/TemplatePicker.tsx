@@ -1,32 +1,46 @@
 import React, { useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 import { Grid2x2 } from 'lucide-react-native';
-import { GRID_CELL_SIZE, GRID_LIMIT, gridSelectionAt } from '../utils/panelGrid';
+import { AppText as Text } from './AppText';
+import { StoryboardGlyph } from './StoryboardGlyph';
+import {
+  GRID_CELL_SIZE, GRID_LIMIT, STORYBOARD_BAR_HEIGHT, STORYBOARD_BAR_TOP, TemplateSelection, templateSelectionAt,
+} from '../utils/panelGrid';
 
 interface TemplatePickerProps {
   onSelect: (columns: number, rows: number) => void;
+  onSelectStoryboard?: () => void;
 }
 
 const POPUP_TOP = 42;
 const POPUP_PADDING = 12;
-type Selection = { columns: number; rows: number } | null;
+type Selection = TemplateSelection;
+const sameSelection = (a: Selection, b: Selection) =>
+  a?.kind === b?.kind && (a?.kind !== 'grid' || (b?.kind === 'grid' && a.columns === b.columns && a.rows === b.rows));
 
-export function TemplatePicker({ onSelect }: TemplatePickerProps) {
+export function TemplatePicker({ onSelect, onSelectStoryboard }: TemplatePickerProps) {
   const [expanded, setExpanded] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
   const selectionRef = useRef<Selection>(null);
   const startRef = useRef({ x: 0, y: 0 });
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onStoryboardRef = useRef(onSelectStoryboard);
+  onStoryboardRef.current = onSelectStoryboard;
+
+  const apply = (value: Selection) => {
+    if (value?.kind === 'grid') { onSelectRef.current(value.columns, value.rows); }
+    else if (value?.kind === 'storyboard') { onStoryboardRef.current?.(); }
+  };
 
   const update = (dx: number, dy: number) => {
     // The icon keeps the original gesture. Measure movement relative to the
     // press-down point, so entering the newly displayed grid needs no new touch.
-    const next = gridSelectionAt(
+    const next = templateSelectionAt(
       startRef.current.x + dx - POPUP_PADDING,
       startRef.current.y + dy - POPUP_TOP - POPUP_PADDING,
     );
-    if (next?.columns !== selectionRef.current?.columns || next?.rows !== selectionRef.current?.rows) {
+    if (!sameSelection(next, selectionRef.current)) {
       selectionRef.current = next;
       setSelection(next);
     }
@@ -53,7 +67,7 @@ export function TemplatePicker({ onSelect }: TemplatePickerProps) {
       // Include the release position, even if the final move event was coalesced.
       const value = update(gesture.dx, gesture.dy);
       close();
-      if (value) { onSelectRef.current(value.columns, value.rows); }
+      apply(value);
     },
     onPanResponderTerminate: close,
     onPanResponderTerminationRequest: () => false,
@@ -63,7 +77,7 @@ export function TemplatePicker({ onSelect }: TemplatePickerProps) {
     const value = selectionRef.current;
     if (value) {
       close();
-      onSelectRef.current(value.columns, value.rows);
+      apply(value);
     } else {
       setExpanded(current => !current);
     }
@@ -74,15 +88,17 @@ export function TemplatePicker({ onSelect }: TemplatePickerProps) {
       accessible accessibilityRole="button" accessibilityLabel="Templates"
       accessibilityHint="Hold, drag across the grid, then release to use a template."
       accessibilityState={{ expanded }}
-      accessibilityValue={{ text: selection ? `${selection.columns} by ${selection.rows}` : 'No template selected' }}
+      accessibilityValue={{ text: selection?.kind === 'grid' ? `${selection.columns} by ${selection.rows}` : selection?.kind === 'storyboard' ? 'Storyboard' : 'No template selected' }}
       onAccessibilityTap={activateAccessible}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate', label: 'Use template' }]}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate', label: 'Use template' },
+        ...(onSelectStoryboard ? [{ name: 'storyboard', label: 'Storyboard layout' }] : [])]}
       onAccessibilityAction={event => {
         const action = event.nativeEvent.actionName;
         if (action === 'activate') { activateAccessible(); return; }
-        const count = Math.max(1, Math.min(GRID_LIMIT,
-          (selectionRef.current?.columns ?? 0) + (action === 'increment' ? 1 : -1)));
-        const next = { columns: count, rows: count };
+        if (action === 'storyboard') { close(); onStoryboardRef.current?.(); return; }
+        const current = selectionRef.current?.kind === 'grid' ? selectionRef.current.columns : 0;
+        const count = Math.max(1, Math.min(GRID_LIMIT, current + (action === 'increment' ? 1 : -1)));
+        const next: Selection = { kind: 'grid', columns: count, rows: count };
         selectionRef.current = next;
         setSelection(next);
         setExpanded(true);
@@ -98,10 +114,14 @@ export function TemplatePicker({ onSelect }: TemplatePickerProps) {
             {Array.from({ length: GRID_LIMIT * GRID_LIMIT }, (_, index) => {
               const column = index % GRID_LIMIT;
               const row = Math.floor(index / GRID_LIMIT);
-              const active = selection && column < selection.columns && row < selection.rows;
+              const active = selection?.kind === 'grid' && column < selection.columns && row < selection.rows;
               return <View key={index} style={[styles.cell, active && styles.cellActive]} />;
             })}
           </View>
+          {onSelectStoryboard && <View style={[styles.storyboardBar, selection?.kind === 'storyboard' && styles.storyboardBarActive]}>
+            <StoryboardGlyph size={22} color={selection?.kind === 'storyboard' ? '#0F766E' : '#475569'} />
+            <Text style={[styles.storyboardText, selection?.kind === 'storyboard' && styles.storyboardTextActive]}>Storyboard</Text>
+          </View>}
         </View>
       )}
     </View>
@@ -121,4 +141,10 @@ const styles = StyleSheet.create({
   cell: { width: GRID_CELL_SIZE - 6, height: GRID_CELL_SIZE - 6, margin: 3,
     borderWidth: 1.5, borderColor: '#CBD5E1', borderRadius: 4, backgroundColor: '#F8FAFC' },
   cellActive: { backgroundColor: '#CCFBF1', borderColor: '#0D9488' },
+  storyboardBar: { marginTop: STORYBOARD_BAR_TOP - GRID_LIMIT * GRID_CELL_SIZE, height: STORYBOARD_BAR_HEIGHT,
+    borderWidth: 1.5, borderColor: '#CBD5E1', borderRadius: 8, backgroundColor: '#F8FAFC',
+    flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  storyboardBarActive: { backgroundColor: '#CCFBF1', borderColor: '#0D9488' },
+  storyboardText: { fontSize: 14, color: '#475569' },
+  storyboardTextActive: { color: '#0F766E', fontWeight: '700' },
 });

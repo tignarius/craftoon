@@ -2,10 +2,12 @@ import React, { useRef, useState } from 'react';
 import { Modal, PanResponder, SafeAreaView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { GRID_LIMIT } from '../utils/panelGrid';
+import { StoryboardGlyph } from './StoryboardGlyph';
 
 interface Props {
   visible: boolean;
   onSelect: (columns: number, rows: number) => void;
+  onSelectStoryboard?: () => void;
   onCancel: () => void;
 }
 
@@ -21,7 +23,7 @@ export function selectionAt(x: number, y: number): Selection {
 
 // A larger, centered version of the toolbar template grid. A tap applies the layout; a drag
 // previews the size and applies it on release, so both fingers and Apple Pencil work.
-export function TemplateGridDialog({ visible, onSelect, onCancel }: Props) {
+export function TemplateGridDialog({ visible, onSelect, onSelectStoryboard, onCancel }: Props) {
   const [selection, setSelection] = useState<Selection>(null);
   const selectionRef = useRef<Selection>(null);
   const startRef = useRef({ x: 0, y: 0 });
@@ -85,6 +87,12 @@ export function TemplateGridDialog({ visible, onSelect, onCancel }: Props) {
           })}
         </View>
         <Text style={styles.size}>{selection ? `${selection.columns} × ${selection.rows}` : ' '}</Text>
+        {onSelectStoryboard && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Storyboard layout"
+          accessibilityHint="Drawing frames with ruled note panels" onPress={() => { reset(); onSelectStoryboard(); }}
+          activeOpacity={0.7} style={styles.storyboardButton}>
+          <StoryboardGlyph size={26} color="#475569" />
+          <Text style={styles.storyboardText}>Storyboard</Text>
+        </TouchableOpacity>}
         <View style={styles.actions}>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancel choosing a layout"
             onPress={onCancel} style={styles.button}>
@@ -104,6 +112,9 @@ const styles = StyleSheet.create({
   grid: { width: GRID_LIMIT * CELL, height: GRID_LIMIT * CELL, flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: CELL - 8, height: CELL - 8, margin: 4, borderWidth: 2, borderColor: '#CBD5E1', borderRadius: 8, backgroundColor: '#F8FAFC' },
   cellActive: { backgroundColor: '#CCFBF1', borderColor: '#0D9488' },
+  storyboardButton: { width: GRID_LIMIT * CELL, marginTop: 8, minHeight: 48, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2, borderColor: '#CBD5E1', borderRadius: 10, backgroundColor: '#F8FAFC' },
+  storyboardText: { fontSize: 17, fontWeight: '700', color: '#475569' },
   size: { marginTop: 12, minHeight: 28, fontSize: 20, fontWeight: '700', color: '#0F766E' },
   actions: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 },
   button: { minWidth: 88, minHeight: 48, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },

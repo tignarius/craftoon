@@ -10,6 +10,7 @@ import {
 import { ComicPanel, PanelMode, TracingImage, PanelCorners, PanelBorderStyle, PanelInkGeometry } from '../types/comic';
 import { TracingImageControls } from './TracingImageControls';
 import Svg, { Polygon } from 'react-native-svg';
+import { PanelRules } from './PanelRules';
 import { PanelSurface } from './PanelSurface';
 import { snapPanelAspectResize } from '../utils/panelAspectSnap';
 import { lockedArtworkGeometry } from '../utils/panelArtworkLock';
@@ -380,6 +381,8 @@ export const Panel: React.FC<PanelProps> = ({
     style={[{ position: 'absolute', zIndex: stackOrder }, focusedVectorStyle]}
     width={outlineWidth} height={outlineHeight} viewBox={`0 0 ${outlineWidth} ${outlineHeight}`}>
     <Polygon testID="panel-paper" points={focusedOutline.points} fill={transparentBackground ? 'none' : '#FFFFFF'} />
+    {panel.paper === 'lined' && !transparentBackground && <PanelRules id={`focused-${panel.id}`} points={focusedOutline.points}
+      width={outlineWidth} height={outlineHeight} scale={focusedOutline.sheetScale} />}
   </Svg>;
   // Composite the vector outline above both toolbars' white halos. Keep it
   // outside the ink container so a sibling image toolbar cannot wash it out.
@@ -528,6 +531,8 @@ export const Panel: React.FC<PanelProps> = ({
       {!focused && <Svg pointerEvents="none" style={{ position: 'absolute', left: -2, top: -2, zIndex: 0 }} width={panel.width} height={panel.height}
         viewBox={`0 0 ${panel.width} ${panel.height}`}>
         <Polygon testID="panel-paper" points={shapePoints} fill={transparentBackground ? 'none' : '#FFFFFF'} />
+        {panel.paper === 'lined' && !transparentBackground && <PanelRules id={panel.id} points={shapePoints}
+          width={panel.width} height={panel.height} />}
       </Svg>}
       <PanelSurface pointerEvents="box-none" clipContent={!!reference} polygonPoints={corners} style={styles.canvasWrapper}>
         {reference && <View pointerEvents="none" style={StyleSheet.absoluteFill}>
