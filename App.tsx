@@ -17,6 +17,7 @@ import { ComicReader } from './src/components/ComicReader';
 import LibraryScreen from './src/LibraryScreen';
 import { storyLibrary, SavedStory } from './src/services/storyLibrary';
 import { noteManualSave } from './src/services/reviewPrompt';
+import { ShareImageDialog } from './src/components/ShareImageDialog';
 import { CanvasOrientationPicker, CanvasPickerAnchor } from './src/components/CanvasOrientationPicker';
 import { CANVAS_VIEW_INSET, canvasSizeFor, CanvasOrientation, pageCanvasSize, pageOrientation } from './src/utils/canvasFormat';
 import { lockCanvasOrientation } from './src/services/canvasOrientation';
@@ -968,6 +969,35 @@ function CraftoonApp(): React.JSX.Element {
     }
   };
 
+  const [shareDialogVisible, setShareDialogVisible] = useState(false);
+  const [shareMark, setShareMark] = useState(false);
+  const sharingImageRef = useRef(false);
+
+  const runShareImage = async (showMark: boolean) => {
+    if (sharingImageRef.current) { return; }
+    sharingImageRef.current = true;
+    try {
+      await storyLibrary.shareImage(displayedPages[displayedPageIndex],
+        readingPreview?.title ?? storyTitle, displayedPageIndex + 1, showMark);
+    } catch {
+      Alert.alert('Could not share', 'Please try again.');
+    } finally { sharingImageRef.current = false; }
+  };
+
+  // Free always shares with the Craftoon label (native code enforces this). Pro chooses first.
+  const handleShareImage = async () => {
+    if (currentScreen !== 'reader' || sharingImageRef.current || emailingRef.current) { return; }
+    if (!isPro) { await runShareImage(true); return; }
+    try { setShareMark(await storyLibrary.getShareMarkPreference()); } catch { setShareMark(false); }
+    setShareDialogVisible(true);
+  };
+
+  const confirmShareImage = () => {
+    setShareDialogVisible(false);
+    // Let the dialog finish closing before iOS presents the share sheet.
+    setTimeout(() => runShareImage(shareMark), 400);
+  };
+
   const handlePrint = () => {
     if (currentScreen !== 'reader' || emailingRef.current) { return; }
     if (!requirePro('export', 'reader')) { return; }
@@ -1002,6 +1032,8 @@ function CraftoonApp(): React.JSX.Element {
     return wrap(
       <View style={styles.editorRoot} onTouchStart={() => setPageMenuDismissSignal(value => value + 1)}>
         {Platform.OS !== 'ios' && <StatusBar hidden />}
+        <ShareImageDialog visible={shareDialogVisible} showMark={shareMark} onChangeShowMark={setShareMark}
+          onShare={confirmShareImage} onCancel={() => setShareDialogVisible(false)} />
         <SaveComicDialog visible={saveDialogVisible} name={saveName} saving={submittingName}
           error={saveError} onChangeName={setSaveName} onSave={confirmSaveName} onCancel={cancelSaveName} />
           <Header
@@ -1023,6 +1055,7 @@ function CraftoonApp(): React.JSX.Element {
             saveConfirmed={saveConfirmed}
             onPrint={handlePrint}
             onEmail={handleEmail}
+            onShare={handleShareImage}
             emailing={emailing}
             onPrevPage={readingPreview ? () => setPreviewPageIndex(index => Math.max(0, index - 1)) : handlePrevPage}
             onNextPage={readingPreview ? () => setPreviewPageIndex(index => Math.min(displayedPages.length - 1, index + 1)) : handleNextPage}

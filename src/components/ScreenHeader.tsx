@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, SafeAreaView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { Mail, Printer } from 'lucide-react-native';
+import { Link, Mail, Printer } from 'lucide-react-native';
 import { ModeInfoButton } from './ModeInfoButton';
 import { AppMode } from '../access/accessPolicy';
 import { CANVAS_VIEW_INSET } from '../utils/canvasFormat';
@@ -12,6 +12,8 @@ interface ScreenHeaderProps {
   pageCount?: number;
   onPrint?: () => void;
   onEmail?: () => void;
+  onShare?: () => void;
+  shareLabel?: string;
   emailLabel?: string;
   emailDisabled?: boolean;
   emailing?: boolean;
@@ -25,7 +27,7 @@ interface ScreenHeaderProps {
 
 export function ScreenHeader({ mode, horizontalInset, pageCount, onPrint,
   printLabel = 'Print comic', printDisabled = false, printing = false,
-  onEmail, emailLabel = 'Email selected comic', emailDisabled = false, emailing = false, children, center, trailing }: ScreenHeaderProps) {
+  onShare, shareLabel = 'Share image', onEmail, emailLabel = 'Email selected comic', emailDisabled = false, emailing = false, children, center, trailing }: ScreenHeaderProps) {
   const window = useWindowDimensions();
   // Use the shorter side so rotating a mini keeps the same inset policy.
   // Larger iPads retain their existing header spacing.
@@ -50,6 +52,11 @@ export function ScreenHeader({ mode, horizontalInset, pageCount, onPrint,
         <View onLayout={event => setCenterWidth(event.nativeEvent.layout.width)}>{center}</View>
       </View>}
       <View style={styles.actions} onLayout={event => setActionsWidth(event.nativeEvent.layout.width)}>
+      {onShare && <TouchableOpacity accessibilityRole="button" accessibilityLabel={shareLabel}
+        accessibilityHint="Share this page as an image"
+        disabled={printDisabled} onPress={onShare} activeOpacity={0.7} style={screenChrome.action}>
+        <Link size={19.8} color={iconColors.share} />
+      </TouchableOpacity>}
       {onEmail && <TouchableOpacity accessibilityRole="button" accessibilityLabel={emailLabel}
         accessibilityHint={emailDisabled ? 'Select a comic to email' : 'Attach this comic as a PDF to an email'}
         accessibilityState={{ disabled: emailDisabled || emailing, busy: emailing }}

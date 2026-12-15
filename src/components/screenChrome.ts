@@ -8,6 +8,7 @@ export const iconColors = {
   newComic: '#647ACB',
   print: '#1ABC9C',
   email: '#3B82F6',
+  share: '#EC4899',
   delete: '#DC2626',
 };
 

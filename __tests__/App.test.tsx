@@ -11,6 +11,7 @@ import LibraryScreen from '../src/LibraryScreen';
 import { CanvasOrientationPicker } from '../src/components/CanvasOrientationPicker';
 import { lockCanvasOrientation } from '../src/services/canvasOrientation';
 import { SaveComicDialog } from '../src/components/SaveComicDialog';
+import { ShareImageDialog } from '../src/components/ShareImageDialog';
 import { Header } from '../src/components/Header';
 import { Workspace } from '../src/components/Workspace';
 import { ComicReader } from '../src/components/ComicReader';
@@ -30,6 +31,7 @@ jest.mock('../src/services/storyLibrary', () => ({ storyLibrary: {
   pickTracingImage: jest.fn(), retainInkReferences: jest.fn(),
   saveDraft: jest.fn(), loadDraft: jest.fn(),
   capturePages: jest.fn(), restorePages: jest.fn(), loadStory: jest.fn(), listStories: jest.fn(), saveStory: jest.fn(), printStory: jest.fn(), emailStory: jest.fn(),
+  shareImage: jest.fn(), getShareMarkPreference: jest.fn(),
 } }));
 
 const pages = [0, 1].map(index => ({ id: `page-${index}`, panels: [], bubbles: [] }));
@@ -1497,4 +1499,63 @@ test('Magic repairs a moved box without replacing aligned panel objects or captu
   await act(async () => renderer.root.findByType(Header).props.onAutoArrange());
   expect(storyLibrary.capturePages).not.toHaveBeenCalled();
   expect(renderer.root.findByType(Workspace).props.panelModes).toEqual({ [grid[0].id]: 'draw' });
+});
+
+describe('share image', () => {
+  afterEach(() => { jest.useRealTimers(); });
+
+  test('Pro chooses the label first, remembers the stored choice and shares the current page', async () => {
+    jest.useFakeTimers();
+    (storyLibrary.getShareMarkPreference as jest.Mock).mockResolvedValue(true);
+    (storyLibrary.shareImage as jest.Mock).mockResolvedValue(true);
+    await act(async () => renderer.root.findByType(LibraryScreen).props.onOpen('book', 'reader'));
+    await act(async () => renderer.root.findByType(Header).props.onShare());
+    const dialog = () => renderer.root.findByType(ShareImageDialog);
+    expect(dialog().props.visible).toBe(true);
+    expect(dialog().props.showMark).toBe(true);
+    expect(storyLibrary.shareImage).not.toHaveBeenCalled();
+    await act(async () => dialog().props.onChangeShowMark(false));
+    await act(async () => dialog().props.onShare());
+    expect(dialog().props.visible).toBe(false);
+    await act(async () => { jest.advanceTimersByTime(400); });
+    expect(storyLibrary.shareImage).toHaveBeenCalledWith(pages[0], 'Book', 1, false);
+  });
+
+  test('Pro can cancel the choice without sharing', async () => {
+    (storyLibrary.getShareMarkPreference as jest.Mock).mockResolvedValue(false);
+    await act(async () => renderer.root.findByType(LibraryScreen).props.onOpen('book', 'reader'));
+    await act(async () => renderer.root.findByType(Header).props.onShare());
+    await act(async () => renderer.root.findByType(ShareImageDialog).props.onCancel());
+    expect(renderer.root.findByType(ShareImageDialog).props.visible).toBe(false);
+    expect(storyLibrary.shareImage).not.toHaveBeenCalled();
+  });
+
+  test('Free shares immediately with the Craftoon label and never sees the choice', async () => {
+    (storyLibrary.shareImage as jest.Mock).mockResolvedValue(true);
+    await startFreeCanvas();
+    await act(async () => renderer.root.findByType(Workspace).props.onAddPanel({ x: 12, y: 12, width: 120, height: 120 }));
+    await act(async () => renderer.root.findByType(Header).props.onRead());
+    await act(async () => renderer.root.findByType(Header).props.onShare());
+    expect(renderer.root.findByType(ShareImageDialog).props.visible).toBe(false);
+    expect(storyLibrary.getShareMarkPreference).not.toHaveBeenCalled();
+    expect(storyLibrary.shareImage).toHaveBeenCalledTimes(1);
+    expect((storyLibrary.shareImage as jest.Mock).mock.calls[0][3]).toBe(true);
+  });
+
+  test('a failed share reports the problem and allows another try', async () => {
+    (storyLibrary.shareImage as jest.Mock).mockRejectedValueOnce(new Error('failed')).mockResolvedValue(true);
+    await startFreeCanvas();
+    await act(async () => renderer.root.findByType(Workspace).props.onAddPanel({ x: 12, y: 12, width: 120, height: 120 }));
+    await act(async () => renderer.root.findByType(Header).props.onRead());
+    await act(async () => renderer.root.findByType(Header).props.onShare());
+    expect(Alert.alert).toHaveBeenCalledWith('Could not share', expect.any(String));
+    await act(async () => renderer.root.findByType(Header).props.onShare());
+    expect(storyLibrary.shareImage).toHaveBeenCalledTimes(2);
+  });
+
+  test('canvas cannot share', async () => {
+    await startFreeCanvas();
+    await act(async () => renderer.root.findByType(Header).props.onShare());
+    expect(storyLibrary.shareImage).not.toHaveBeenCalled();
+  });
 });

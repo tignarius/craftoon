@@ -42,6 +42,7 @@ interface HeaderProps {
   saveConfirmed?: boolean;
   onPrint: () => void;
   onEmail?: () => void;
+  onShare?: () => void;
   emailing?: boolean;
   onPrevPage: () => void;
   onNextPage: () => void;
@@ -64,7 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSaveStory,
   saveConfirmed = false,
   onPrint,
-  onEmail, emailing = false,
+  onEmail, onShare, emailing = false,
   onCreateLayout, onAutoArrange, canAutoArrange = false,
   onPrevPage, onNextPage, onAddPage, onDeletePage,
 }) => {
@@ -74,7 +75,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
   return (
     <ScreenHeader horizontalInset={horizontalInset} mode={reading ? 'reader' : 'canvas'} pageCount={totalPages} onPrint={reading ? onPrint : undefined} printDisabled={emailing}
-      onEmail={reading ? onEmail : undefined} emailLabel="Email comic" emailing={emailing}
+      onShare={reading ? onShare : undefined} onEmail={reading ? onEmail : undefined} emailLabel="Email comic" emailing={emailing}
       trailing={!reading ? <PageNavigator dismissSignal={pageMenuDismissSignal} currentPageIndex={currentPageIndex} totalPages={totalPages}
         onPrevious={onPrevPage} onNext={onNextPage} onAddPage={onAddPage} onDeletePage={onDeletePage} /> : undefined}>
       <View style={styles.actionGroup}>

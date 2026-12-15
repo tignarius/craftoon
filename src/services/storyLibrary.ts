@@ -43,6 +43,8 @@ interface StoryLibraryModule {
   deleteStory(id: string): Promise<{ token: string }>;
   restoreStory(token: string): Promise<StorySummary>;
   noteManualSave?(): Promise<boolean>;
+  shareImage(page: ComicPage, title: string, pageNumber: number, showMark: boolean): Promise<boolean>;
+  getShareMarkPreference(): Promise<boolean>;
 }
 
 export const storyLibrary = NativeModules.CraftoonLibrary as StoryLibraryModule;

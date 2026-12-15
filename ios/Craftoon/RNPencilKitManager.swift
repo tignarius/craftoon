@@ -147,6 +147,7 @@ class CraftoonLibrary: NSObject, MFMailComposeViewControllerDelegate {
   private var mailCompletion: ((Bool, Error?) -> Void)?
   private var mailDismissalObserver: CraftoonMailDismissalObserver?
   private var mailController: UIViewController?
+  private var sharingImage = false
   private let storageQueue = CraftoonInkStore.queue
   private let storageRoot: URL?
 
@@ -991,6 +992,65 @@ class CraftoonLibrary: NSObject, MFMailComposeViewControllerDelegate {
     }
   }
 
+  // Shares one page as a PNG through the system share sheet. Free always gets the
+  // "Made with Craftoon" mark and no Print action; Pro may turn the mark off. The
+  // access decision is made here, not trusted from JavaScript.
+  @objc func shareImage(_ page: NSDictionary, title: String, pageNumber: Int, showMark: Bool,
+                        resolver resolve: @escaping RCTPromiseResolveBlock,
+                        rejecter reject: @escaping RCTPromiseRejectBlock) {
+    Task {
+      let isPro = await CraftoonPurchaseStore.shared.hasProAccess()
+      DispatchQueue.main.async {
+        guard !self.sharingImage else { reject("SHARE_BUSY", "A share window is already open.", nil); return }
+        guard let source = page as? [String: Any], let base = self.pageImage(source, useLiveInk: true),
+              let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                .flatMap({ $0.windows }).first(where: { $0.isKeyWindow }),
+              var presenter = window.rootViewController else {
+          reject("SHARE_FAILED", "Could not prepare this page.", nil)
+          return
+        }
+        let mark = !isPro || showMark
+        if isPro { UserDefaults.standard.set(showMark, forKey: CraftoonShareImage.markKey) }
+        guard let data = (mark ? CraftoonShareImage.withMark(base) : base).pngData() else {
+          reject("SHARE_FAILED", "Could not prepare this page.", nil)
+          return
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = folder.appendingPathComponent(CraftoonShareImage.filename(title: title, page: pageNumber))
+        do {
+          try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+          try data.write(to: url, options: .atomic)
+        } catch {
+          try? FileManager.default.removeItem(at: folder)
+          reject("SHARE_FAILED", "Could not prepare this page.", error)
+          return
+        }
+        while let presented = presenter.presentedViewController { presenter = presented }
+        let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if !isPro { share.excludedActivityTypes = [.print] }
+        share.completionWithItemsHandler = { _, completed, _, error in
+          self.sharingImage = false
+          try? FileManager.default.removeItem(at: folder)
+          if let error = error { reject("SHARE_FAILED", "Could not share this page.", error) }
+          else { resolve(completed) }
+        }
+        if let popover = share.popoverPresentationController {
+          popover.sourceView = window
+          popover.sourceRect = CGRect(x: window.bounds.width - window.safeAreaInsets.right - 160,
+            y: window.safeAreaInsets.top + 6, width: 44, height: 44)
+          popover.permittedArrowDirections = [.up]
+        }
+        self.sharingImage = true
+        presenter.present(share, animated: true)
+      }
+    }
+  }
+
+  @objc func getShareMarkPreference(_ resolve: @escaping RCTPromiseResolveBlock,
+                                    rejecter reject: @escaping RCTPromiseRejectBlock) {
+    resolve(UserDefaults.standard.bool(forKey: CraftoonShareImage.markKey))
+  }
+
   // Counts a user-initiated, successful save and, at most once per app version,
   // asks iOS to show the rating prompt. iOS may still decide not to show it.
   @objc func noteManualSave(_ resolve: @escaping RCTPromiseResolveBlock,
@@ -1009,6 +1069,42 @@ class CraftoonLibrary: NSObject, MFMailComposeViewControllerDelegate {
       defaults.set(version, forKey: CraftoonReviewPolicy.versionKey)
       SKStoreReviewController.requestReview(in: scene)
       resolve(true)
+    }
+  }
+}
+
+enum CraftoonShareImage {
+  static let markKey = "craftoon.share.showMark"
+
+  static func filename(title: String, page: Int) -> String {
+    let name = String(title.components(separatedBy: CharacterSet(charactersIn: "/\\:\n\r"))
+      .joined(separator: "_").trimmingCharacters(in: .whitespaces).prefix(60))
+    return "\(name.isEmpty ? "Comic" : name) - page \(max(1, page)).png"
+  }
+
+  // A small, faint label in the lower-right corner. It sits on a light pill so it stays readable over artwork.
+  static func withMark(_ image: UIImage) -> UIImage {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = image.scale
+    format.opaque = true
+    format.preferredRange = .standard
+    return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+      image.draw(at: .zero)
+      let text = "Made with Craftoon" as NSString
+      let fontSize = max(10, min(image.size.width, image.size.height) * 0.022)
+      let attributes: [NSAttributedString.Key: Any] = [
+        .font: UIFont.systemFont(ofSize: fontSize, weight: .semibold),
+        .foregroundColor: UIColor(white: 0.25, alpha: 0.8)
+      ]
+      let textSize = text.size(withAttributes: attributes)
+      let padding = fontSize * 0.6
+      let margin = fontSize * 0.8
+      let pill = CGRect(x: image.size.width - textSize.width - padding * 2 - margin,
+                        y: image.size.height - textSize.height - padding - margin,
+                        width: textSize.width + padding * 2, height: textSize.height + padding)
+      UIColor(white: 1, alpha: 0.82).setFill()
+      UIBezierPath(roundedRect: pill, cornerRadius: pill.height / 2).fill()
+      text.draw(at: CGPoint(x: pill.minX + padding, y: pill.minY + padding / 2), withAttributes: attributes)
     }
   }
 }
