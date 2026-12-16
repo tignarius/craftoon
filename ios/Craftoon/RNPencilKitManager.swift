@@ -1131,8 +1131,9 @@ class CraftoonLibrary: NSObject, MFMailComposeViewControllerDelegate {
     var shown = false
     presenter.present(share, animated: true) { shown = true }
     // If iOS silently refused to show the sheet, release the lock and report it (once).
-    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-      guard !settled, !shown else { return }
+    // Large images make the sheet slow to open, so also accept a sheet that is on screen.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+      guard !settled, !shown, share.viewIfLoaded?.window == nil else { return }
       settled = true
       self.sharingImage = false
       try? FileManager.default.removeItem(at: folder)

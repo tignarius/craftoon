@@ -88,10 +88,19 @@ To test Pro features, purchase or restore the existing In-App Purchase (com.craf
 - **주의**: 앱 화면과 퀵 가이드는 영어뿐이다. 한국어 스토어 설명만 한국어이면 설치 후 영어 화면에 실망할 수 있으니, 설명문에 "앱 화면은 영어"임을 밝히거나 앱 현지화(한국어 화면)를 후속 버전 과제로 둔다.
 - 한국어 설명문과 스크린샷 캡션도 같은 요지로 번역한다(제출 직전에 작성).
 
-## 스크린샷 캡션
+## 스크린샷 (13인치, 2064×2752)
 
-- 스토리보드 템플릿, 웹툰 긴 이미지, 빈 캔버스의 템플릿 선택 화면을 새로 찍어 넣는다.
-- 캡션은 장면별 핵심 단어 하나씩: Storyboard / Webtoon / Panels / Tracing.
+완성본: `screencapture/app-store/ipad-13-en-v11/final/` (2026-12-16, 한국어판은 캡션만 번역해 같은 방식으로 만든다).
+
+1. Start from a template: 빈 캔버스의 템플릿 버튼
+2. Pick any layout: 2×2 선택 화면
+3. Plan with a Storyboard: 스토리보드 템플릿
+4. Share your way: 공유 창(프로)
+5. Keep your stories together: 라이브러리
+6. Webtoon-ready long image: 긴 이미지 결과(프로)
+
+- 원본 캡처(`ipad-13-en-v11/` 바로 아래)는 시뮬레이터 iPad Pro 13-inch (M5)에서 찍었다.
+- 6번과 스토어 시험용 만화 "Jack and Friend"는 시뮬레이터에서만 합친 샘플이라 실제 사용자 데이터가 아니다.
 
 ## 기타
 
