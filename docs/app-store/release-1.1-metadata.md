@@ -16,10 +16,11 @@
 
 | 필드 | 제안 | 글자 수 |
 |---|---|---|
-| Name | `Craftoon: Comic & Storyboard` | 28/30 |
-| Subtitle | `Draw webtoons, panels, strips` | 29/30 |
-| Keywords | `maker,creator,cartoon,sketch,layout,graphic,novel,art,frame,story,tracing,toon,drawing,doodle` | 93/100 |
+| Name | `Craftoon: Comic Maker` | 21/30 |
+| Subtitle | `Draw panels, tell your story` | 28/30 |
+| Keywords | `storyboard,webtoon,creator,cartoon,sketch,layout,graphic,novel,strip,art,frame,tracing,toon,drawing` | 99/100 |
 
+- 2026-12-16 수정: 앱의 중심은 **만화 그리기**이고 스토리보드와 웹툰 내보내기는 부가 기능이다. 그래서 이름과 부제는 만화(comic, panels)를 앞세우고, `storyboard`, `webtoon`은 키워드로만 넣는다(검색에는 잡히되 광고 문구로는 강조하지 않는다).
 - 이름, 부제, 키워드에 같은 단어가 겹치지 않게 했다(comic/comics, storyboard, webtoon(s), panels, draw/drawing 계열은 한 곳에만).
   - `drawing`은 부제의 `Draw`와 어근이 같다. 겹치는 게 신경 쓰이면 `drawing`을 빼고 `pencil`을 넣는다.
 - 검색 인기도는 아직 확인하지 않았다(Apple Ads, 미국, 1~5). 확인 후 `maker`, `creator`, `strip` 쪽을 조정한다.
@@ -28,9 +29,9 @@
 ## 프로모션 텍스트 (170자 이하, 언제든 변경 가능)
 
 ```
-Plan a storyboard or draw a comic panel by panel on iPad. Sketch with Apple Pencil, then share it as a webtoon-style long strip.
+Draw your comic panel by panel on iPad. Sketch with Apple Pencil, trace a photo into any panel, and try storyboard or webtoon-style layouts too.
 ```
-(128자)
+(144자)
 
 ## What's New (1.1)
 
