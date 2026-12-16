@@ -88,10 +88,13 @@ describe('templateSelectionAt', () => {
 });
 
 describe('paperLineYs', () => {
-  it('draws evenly spaced lines and never on the bottom edge', () => {
-    expect(paperLineYs(100, 28)).toEqual([28, 56, 84]);
-    expect(paperLineYs(200)).toEqual([56, 112, 168]);
-    expect(paperLineYs(84, 28)).toEqual([28, 56]);
+  it('puts the first and last lines on the edges with equal gaps near the spacing', () => {
+    const lines = paperLineYs(305);
+    expect(lines[0]).toBeCloseTo(2.5);
+    expect(lines[lines.length - 1]).toBeCloseTo(302.5);
+    expect(lines).toHaveLength(6);
+    const gaps = lines.slice(1).map((y, i) => y - lines[i]);
+    gaps.forEach(g => { expect(g).toBeCloseTo(gaps[0]); expect(Math.abs(g - 56)).toBeLessThan(8); });
   });
 
   it('draws nothing for a panel shorter than one line', () => {

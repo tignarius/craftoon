@@ -442,11 +442,14 @@ class CraftoonLibrary: NSObject, MFMailComposeViewControllerDelegate {
             context.saveGState()
             CraftoonPanelShape.path(points, in: content).addClip()
             let rules = UIBezierPath()
-            var y = rect.minY + 56
-            while y < rect.maxY - 1 {
+            // First and last lines sit on the top and bottom edges; the gap is stretched so a whole
+            // number of ~56-point lines fits (same rule as the on-screen panel).
+            let top = rect.minY + 1, span = rect.height - 2
+            let gaps = max(1, Int((span / 56).rounded()))
+            for i in 0...gaps {
+              let y = top + span * CGFloat(i) / CGFloat(gaps)
               rules.move(to: CGPoint(x: rect.minX, y: y))
               rules.addLine(to: CGPoint(x: rect.maxX, y: y))
-              y += 56
             }
             UIColor(red: 182 / 255, green: 194 / 255, blue: 209 / 255, alpha: 1).setStroke()
             rules.lineWidth = 1

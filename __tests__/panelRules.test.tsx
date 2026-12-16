@@ -13,11 +13,11 @@ const render = (props: Partial<React.ComponentProps<typeof PanelRules>> = {}) =>
 
 describe('PanelRules', () => {
   it('draws one line per ruling', () => {
-    expect(render({ height: 200 }).root.findAllByType(Line)).toHaveLength(3);
+    expect(render({ height: 200 }).root.findAllByType(Line)).toHaveLength(4);
   });
 
   it('spaces the lines wider in a zoomed (focused) panel', () => {
-    expect(render({ height: 400, scale: 2 }).root.findAllByType(Line)).toHaveLength(3);
+    expect(render({ height: 400, scale: 2 }).root.findAllByType(Line)).toHaveLength(5);
   });
 
   it('draws nothing in a panel shorter than one line', () => {
