@@ -90,7 +90,7 @@ To test Pro features, purchase or restore the existing In-App Purchase (com.craf
 
 ## 스크린샷 (13인치, 2064×2752)
 
-완성본: `screencapture/app-store/ipad-13-en-v11/final/` (2026-12-16, 한국어판은 캡션만 번역해 같은 방식으로 만든다).
+완성본(2026-12-16): 영어 `screencapture/app-store/ipad-13-en-v11/final/`, 한국어 `final-ko/`(캡션만 한국어, 앱 화면은 영어).
 
 1. Start from a template: 빈 캔버스의 템플릿 버튼
 2. Pick any layout: 2×2 선택 화면
