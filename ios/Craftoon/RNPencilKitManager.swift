@@ -1024,7 +1024,7 @@ class CraftoonLibrary: NSObject, MFMailComposeViewControllerDelegate {
         guard let source = page as? [String: Any], let base = self.pageImage(source, useLiveInk: true),
               let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
                 .flatMap({ $0.windows }).first(where: { $0.isKeyWindow }),
-              var presenter = window.rootViewController else {
+              let presenter = window.rootViewController else {
           reject("SHARE_FAILED", "Could not prepare this page.", nil)
           return
         }
@@ -1034,34 +1034,109 @@ class CraftoonLibrary: NSObject, MFMailComposeViewControllerDelegate {
           reject("SHARE_FAILED", "Could not prepare this page.", nil)
           return
         }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let url = folder.appendingPathComponent(CraftoonShareImage.filename(title: title, page: pageNumber))
-        do {
-          try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-          try data.write(to: url, options: .atomic)
-        } catch {
-          try? FileManager.default.removeItem(at: folder)
-          reject("SHARE_FAILED", "Could not prepare this page.", error)
+        self.presentShareSheet(data: data, filename: CraftoonShareImage.filename(title: title, page: pageNumber),
+                               isPro: isPro, window: window, presenter: presenter, resolve: resolve, reject: reject)
+      }
+    }
+  }
+
+  // Pro only: the whole comic as one long vertical strip. `slices` come from the JS layout
+  // (cropped page rows with their position in the strip); pages are drawn at one common width.
+  @objc func shareLongImage(_ pages: NSArray, slices: NSArray, width: Double, height: Double,
+                            title: String, showMark: Bool,
+                            resolver resolve: @escaping RCTPromiseResolveBlock,
+                            rejecter reject: @escaping RCTPromiseRejectBlock) {
+    Task {
+      let isPro = await CraftoonPurchaseStore.shared.hasProAccess()
+      DispatchQueue.main.async {
+        guard isPro else { reject("PRO_REQUIRED", "The long image needs Craftoon Pro.", nil); return }
+        guard !self.sharingImage else { reject("SHARE_BUSY", "A share window is already open.", nil); return }
+        guard let sources = pages as? [[String: Any]], let cuts = slices as? [[String: Any]],
+              !cuts.isEmpty, width > 0, height > 0,
+              let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                .flatMap({ $0.windows }).first(where: { $0.isKeyWindow }),
+              let presenter = window.rootViewController else {
+          reject("SHARE_FAILED", "Could not prepare this comic.", nil)
           return
         }
-        while let presented = presenter.presentedViewController { presenter = presented }
-        let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        if !isPro { share.excludedActivityTypes = [.print] }
-        share.completionWithItemsHandler = { _, completed, _, error in
-          self.sharingImage = false
-          try? FileManager.default.removeItem(at: folder)
-          if let error = error { reject("SHARE_FAILED", "Could not share this page.", error) }
-          else { resolve(completed) }
+        UserDefaults.standard.set(showMark, forKey: CraftoonShareImage.markKey)
+        // Keep the strip a sensible size: 1080 px wide, and never taller than 30,000 px.
+        let pixelScale = min(1080 / CGFloat(width), 30000 / CGFloat(height))
+        let size = CGSize(width: (CGFloat(width) * pixelScale).rounded(), height: (CGFloat(height) * pixelScale).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        let strip = UIGraphicsImageRenderer(size: size, format: format).image { output in
+          UIColor.white.setFill()
+          output.fill(CGRect(origin: .zero, size: size))
+          for cut in cuts {
+            let index = Int(self.number(cut, "pageIndex"))
+            guard index >= 0, index < sources.count else { continue }
+            let top = CGFloat(self.number(cut, "cropTop")), bottom = CGFloat(self.number(cut, "cropBottom"))
+            let k = CGFloat(self.number(cut, "scale")) * pixelScale
+            let y = CGFloat(self.number(cut, "y")) * pixelScale
+            guard bottom > top, k > 0, let image = self.pageImage(sources[index], useLiveInk: true) else { continue }
+            output.cgContext.saveGState()
+            output.cgContext.clip(to: CGRect(x: 0, y: y, width: size.width, height: (bottom - top) * k))
+            image.draw(in: CGRect(x: 0, y: y - top * k, width: image.size.width * k, height: image.size.height * k))
+            output.cgContext.restoreGState()
+          }
         }
-        if let popover = share.popoverPresentationController {
-          popover.sourceView = window
-          popover.sourceRect = CGRect(x: window.bounds.width - window.safeAreaInsets.right - 160,
-            y: window.safeAreaInsets.top + 6, width: 44, height: 44)
-          popover.permittedArrowDirections = [.up]
+        guard let data = (showMark ? CraftoonShareImage.withMark(strip, tight: true) : strip).pngData() else {
+          reject("SHARE_FAILED", "Could not prepare this comic.", nil)
+          return
         }
-        self.sharingImage = true
-        presenter.present(share, animated: true)
+        self.presentShareSheet(data: data, filename: CraftoonShareImage.longFilename(title: title),
+                               isPro: true, window: window, presenter: presenter, resolve: resolve, reject: reject)
       }
+    }
+  }
+
+  private func presentShareSheet(data: Data, filename: String, isPro: Bool, window: UIWindow, presenter start: UIViewController,
+                                 resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    var presenter = start
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let url = folder.appendingPathComponent(filename)
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try data.write(to: url, options: .atomic)
+    } catch {
+      try? FileManager.default.removeItem(at: folder)
+      reject("SHARE_FAILED", "Could not prepare this image.", error)
+      return
+    }
+    // Never present on a controller that is still closing (for example the share dialog).
+    while let presented = presenter.presentedViewController, !presented.isBeingDismissed { presenter = presented }
+    let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    if !isPro { share.excludedActivityTypes = [.print] }
+    var settled = false // A promise may only be answered once.
+    share.completionWithItemsHandler = { _, completed, _, error in
+      guard !settled else { return }
+      settled = true
+      self.sharingImage = false
+      // Receiving apps (Preview, Markup, Files...) read the file after the sheet reports completion,
+      // so keep it for a while before cleaning up.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 600) { try? FileManager.default.removeItem(at: folder) }
+      if let error = error { reject("SHARE_FAILED", "Could not share this image.", error) }
+      else { resolve(completed) }
+    }
+    if let popover = share.popoverPresentationController {
+      popover.sourceView = window
+      popover.sourceRect = CGRect(x: window.bounds.width - window.safeAreaInsets.right - 160,
+        y: window.safeAreaInsets.top + 6, width: 44, height: 44)
+      popover.permittedArrowDirections = [.up]
+    }
+    sharingImage = true
+    var shown = false
+    presenter.present(share, animated: true) { shown = true }
+    // If iOS silently refused to show the sheet, release the lock and report it (once).
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+      guard !settled, !shown else { return }
+      settled = true
+      self.sharingImage = false
+      try? FileManager.default.removeItem(at: folder)
+      reject("SHARE_FAILED", "Could not open the share sheet.", nil)
     }
   }
 
@@ -1101,8 +1176,13 @@ enum CraftoonShareImage {
     return "\(name.isEmpty ? "Comic" : name) - page \(max(1, page)).png"
   }
 
+  static func longFilename(title: String) -> String {
+    filename(title: title, page: 1).replacingOccurrences(of: " - page 1.png", with: " - long strip.png")
+  }
+
   // A small, faint label in the lower-right corner. It sits on a light pill so it stays readable over artwork.
-  static func withMark(_ image: UIImage) -> UIImage {
+  // `tight` keeps the label close to the bottom edge, for long strips whose last margin is small.
+  static func withMark(_ image: UIImage, tight: Bool = false) -> UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = image.scale
     format.opaque = true
@@ -1117,7 +1197,7 @@ enum CraftoonShareImage {
       ]
       let textSize = text.size(withAttributes: attributes)
       let padding = fontSize * 0.6
-      let margin = fontSize * 0.8
+      let margin = fontSize * (tight ? 0.3 : 0.8)
       let pill = CGRect(x: image.size.width - textSize.width - padding * 2 - margin,
                         y: image.size.height - textSize.height - padding - margin,
                         width: textSize.width + padding * 2, height: textSize.height + padding)

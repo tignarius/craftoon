@@ -17,7 +17,8 @@ import { ComicReader } from './src/components/ComicReader';
 import LibraryScreen from './src/LibraryScreen';
 import { storyLibrary, SavedStory } from './src/services/storyLibrary';
 import { noteManualSave } from './src/services/reviewPrompt';
-import { ShareImageDialog } from './src/components/ShareImageDialog';
+import { ShareImageDialog, ShareScope } from './src/components/ShareImageDialog';
+import { createWebtoonLayout } from './src/utils/webtoonLayout';
 import { TemplateGridDialog } from './src/components/TemplateGridDialog';
 import { createStoryboardLayout } from './src/utils/panelGrid';
 import { CanvasOrientationPicker, CanvasPickerAnchor } from './src/components/CanvasOrientationPicker';
@@ -979,16 +980,23 @@ function CraftoonApp(): React.JSX.Element {
 
   const [shareDialogVisible, setShareDialogVisible] = useState(false);
   const [shareMark, setShareMark] = useState(false);
+  const [shareScope, setShareScope] = useState<ShareScope>('page');
   const sharingImageRef = useRef(false);
 
-  const runShareImage = async (showMark: boolean) => {
+  const runShareImage = async (showMark: boolean, scope: ShareScope = 'page') => {
     if (sharingImageRef.current) { return; }
     sharingImageRef.current = true;
+    const title = readingPreview?.title ?? storyTitle;
     try {
-      await storyLibrary.shareImage(displayedPages[displayedPageIndex],
-        readingPreview?.title ?? storyTitle, displayedPageIndex + 1, showMark);
-    } catch {
-      Alert.alert('Could not share', 'Please try again.');
+      const layout = scope === 'strip' ? createWebtoonLayout(displayedPages) : null;
+      if (scope === 'strip' && !layout) { Alert.alert('Nothing to share', 'Draw something first.'); return; }
+      if (layout) {
+        await storyLibrary.shareLongImage(displayedPages, layout.slices, layout.width, layout.height, title, showMark);
+      } else {
+        await storyLibrary.shareImage(displayedPages[displayedPageIndex], title, displayedPageIndex + 1, showMark);
+      }
+    } catch (error) {
+      Alert.alert('Could not share', __DEV__ && error instanceof Error ? `Please try again. (${error.message})` : 'Please try again.');
     } finally { sharingImageRef.current = false; }
   };
 
@@ -997,13 +1005,14 @@ function CraftoonApp(): React.JSX.Element {
     if (currentScreen !== 'reader' || sharingImageRef.current || emailingRef.current) { return; }
     if (!isPro) { await runShareImage(true); return; }
     try { setShareMark(await storyLibrary.getShareMarkPreference()); } catch { setShareMark(false); }
+    setShareScope('page');
     setShareDialogVisible(true);
   };
 
   const confirmShareImage = () => {
     setShareDialogVisible(false);
     // Let the dialog finish closing before iOS presents the share sheet.
-    setTimeout(() => runShareImage(shareMark), 400);
+    setTimeout(() => runShareImage(shareMark, shareScope), 700);
   };
 
   const handlePrint = () => {
@@ -1044,6 +1053,7 @@ function CraftoonApp(): React.JSX.Element {
           onSelect={(columns, rows) => { setTemplateDialogVisible(false); void handleCreateLayout(columns, rows); }}
           onSelectStoryboard={() => { setTemplateDialogVisible(false); void handleCreateStoryboard(); }} />
         <ShareImageDialog visible={shareDialogVisible} showMark={shareMark} onChangeShowMark={setShareMark}
+          pageCount={displayedPages.length} scope={shareScope} onChangeScope={setShareScope}
           onShare={confirmShareImage} onCancel={() => setShareDialogVisible(false)} />
         <SaveComicDialog visible={saveDialogVisible} name={saveName} saving={submittingName}
           error={saveError} onChangeName={setSaveName} onSave={confirmSaveName} onCancel={cancelSaveName} />

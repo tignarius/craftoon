@@ -1,5 +1,6 @@
 import { NativeModules } from 'react-native';
 import { ComicPage } from '../types/comic';
+import { WebtoonSlice } from '../utils/webtoonLayout';
 
 export interface SavedStory {
   id: string;
@@ -44,6 +45,7 @@ interface StoryLibraryModule {
   restoreStory(token: string): Promise<StorySummary>;
   noteManualSave?(): Promise<boolean>;
   shareImage(page: ComicPage, title: string, pageNumber: number, showMark: boolean): Promise<boolean>;
+  shareLongImage(pages: ComicPage[], slices: WebtoonSlice[], width: number, height: number, title: string, showMark: boolean): Promise<boolean>;
   getShareMarkPreference(): Promise<boolean>;
 }
 

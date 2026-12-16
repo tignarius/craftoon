@@ -32,7 +32,7 @@ jest.mock('../src/services/storyLibrary', () => ({ storyLibrary: {
   pickTracingImage: jest.fn(), retainInkReferences: jest.fn(),
   saveDraft: jest.fn(), loadDraft: jest.fn(),
   capturePages: jest.fn(), restorePages: jest.fn(), loadStory: jest.fn(), listStories: jest.fn(), saveStory: jest.fn(), printStory: jest.fn(), emailStory: jest.fn(),
-  shareImage: jest.fn(), getShareMarkPreference: jest.fn(),
+  shareImage: jest.fn(), shareLongImage: jest.fn(), getShareMarkPreference: jest.fn(),
 } }));
 
 const pages = [0, 1].map(index => ({ id: `page-${index}`, panels: [], bubbles: [] }));
@@ -1518,8 +1518,44 @@ describe('share image', () => {
     await act(async () => dialog().props.onChangeShowMark(false));
     await act(async () => dialog().props.onShare());
     expect(dialog().props.visible).toBe(false);
-    await act(async () => { jest.advanceTimersByTime(400); });
+    await act(async () => { jest.advanceTimersByTime(700); });
     expect(storyLibrary.shareImage).toHaveBeenCalledWith(pages[0], 'Book', 1, false);
+  });
+
+  test('Pro shares the whole comic as a long strip', async () => {
+    jest.useFakeTimers();
+    const drawn = [0, 1].map(index => ({ id: `page-${index}`, bubbles: [],
+      panels: [{ id: `p${index}`, x: 50, y: 100, width: 800, height: 400 }] }));
+    (storyLibrary.loadStory as jest.Mock).mockResolvedValue({ id: 'book', title: 'Book', pages: drawn });
+    (storyLibrary.getShareMarkPreference as jest.Mock).mockResolvedValue(true);
+    (storyLibrary.shareLongImage as jest.Mock).mockResolvedValue(true);
+    await act(async () => renderer.root.findByType(LibraryScreen).props.onOpen('book', 'reader'));
+    await act(async () => renderer.root.findByType(Header).props.onShare());
+    const dialog = () => renderer.root.findByType(ShareImageDialog);
+    expect(dialog().props.pageCount).toBe(2);
+    expect(dialog().props.scope).toBe('page');
+    await act(async () => dialog().props.onChangeScope('strip'));
+    await act(async () => dialog().props.onShare());
+    await act(async () => { jest.advanceTimersByTime(700); });
+    expect(storyLibrary.shareImage).not.toHaveBeenCalled();
+    const call = (storyLibrary.shareLongImage as jest.Mock).mock.calls[0];
+    expect(call[0]).toEqual(drawn);
+    expect(call[1]).toHaveLength(2);
+    expect(call[2]).toBe(900);
+    expect(call[4]).toBe('Book');
+    expect(call[5]).toBe(true);
+  });
+
+  test('the long strip explains when every page is blank', async () => {
+    jest.useFakeTimers();
+    (storyLibrary.getShareMarkPreference as jest.Mock).mockResolvedValue(false);
+    await act(async () => renderer.root.findByType(LibraryScreen).props.onOpen('book', 'reader'));
+    await act(async () => renderer.root.findByType(Header).props.onShare());
+    await act(async () => renderer.root.findByType(ShareImageDialog).props.onChangeScope('strip'));
+    await act(async () => renderer.root.findByType(ShareImageDialog).props.onShare());
+    await act(async () => { jest.advanceTimersByTime(700); });
+    expect(storyLibrary.shareLongImage).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledWith('Nothing to share', 'Draw something first.');
   });
 
   test('Pro can cancel the choice without sharing', async () => {
