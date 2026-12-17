@@ -17,9 +17,10 @@
 | 필드 | 제안 | 글자 수 |
 |---|---|---|
 | Name | `Craftoon: Comic Maker` | 21/30 |
-| Subtitle | `Draw panels, tell your story` | 28/30 |
-| Keywords | `storyboard,webtoon,creator,cartoon,sketch,layout,graphic,novel,strip,art,frame,tracing,toon,drawing` | 99/100 |
+| Subtitle | `Design layouts. Draw comics.` | 28/30 (1.0 그대로 유지, 2026-12-16 결정) |
+| Keywords | `storyboard,webtoon,creator,cartoon,sketch,panels,graphic,novel,strip,art,frame,tracing,toon,pencil,doodle` | 105/100 |
 
+- 부제에 `layouts`, `Draw`, `comics`가 있으므로 키워드에서 `layout`, `drawing`을 빼고 `panels`, `pencil`, `doodle`을 넣었다.
 - 2026-12-16 수정: 앱의 중심은 **만화 그리기**이고 스토리보드와 웹툰 내보내기는 부가 기능이다. 그래서 이름과 부제는 만화(comic, panels)를 앞세우고, `storyboard`, `webtoon`은 키워드로만 넣는다(검색에는 잡히되 광고 문구로는 강조하지 않는다).
 - 이름, 부제, 키워드에 같은 단어가 겹치지 않게 했다(comic/comics, storyboard, webtoon(s), panels, draw/drawing 계열은 한 곳에만).
   - `drawing`은 부제의 `Draw`와 어근이 같다. 겹치는 게 신경 쓰이면 `drawing`을 빼고 `pencil`을 넣는다.
